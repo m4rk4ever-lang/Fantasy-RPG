@@ -1,5 +1,17 @@
 # Changelog
 
+## 15-11-2026 (kleine afwerking, inbox voor asset-packs)
+
+**Gebouwd**
+- Drankjes en vis hebben op de actiebalk hetzelfde icoon als in de rugzak (fles, vis). Het auto-use-percentage staat rechtsboven.
+- Naamlabels maken duidelijk wie wat doet: "Maren Tull · Potions" en "Sister Ilsabet · Pale Archive".
+- Map `incoming/` met uitleg om de Quaternius-packs aan te leveren (Universal Base Characters, Medieval Village MegaKit, Stylized Nature MegaKit). De sites zijn vanuit de build-omgeving nog steeds geblokkeerd (opnieuw getest).
+
+![Actiebalk](docs/screenshots/2026-11-15/06_actiebalk.png)
+
+**Zelfcontrole**
+- Game of demo: game. Zwakste deel: de modellen. Die vervangen we zodra de packs binnen zijn.
+
 ## 15-11-2026 (startzone volgens de review)
 
 Keuzes van de eigenaar: wakker worden bij de Veilspire, verzegelde zaal pas na de baas, groter en mooier mag, 40-60 fps op High als ondergrens, the Pale Archive als eerste factie, tips als pop-up en in de chat.

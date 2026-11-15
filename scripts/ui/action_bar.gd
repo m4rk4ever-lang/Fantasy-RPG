@@ -32,6 +32,7 @@ class SlotButton:
 	var time_label: Label
 	var count_label: Label
 	var auto_label: Label
+	var item_icon: ItemIcon
 	var usable: bool = true
 
 	func _get_drag_data(_at_position: Vector2) -> Variant:
@@ -201,6 +202,8 @@ func _refresh_slot(i: int) -> void:
 	var e: Dictionary = entries[i]
 	var empty: bool = e.is_empty()
 	b.icon_node.visible = not empty
+	if b.item_icon != null and empty:
+		b.item_icon.visible = false
 	b.count_label.text = ""
 	b.sweep.visible = false
 	b.time_label.visible = false
@@ -209,6 +212,18 @@ func _refresh_slot(i: int) -> void:
 	if empty:
 		b.tooltip_text = "Empty slot. Drag a skill from the skill tree (K) or food from the backpack (I) here."
 		return
+	# Items with a drawn icon (fish, potions) show the same picture as in the backpack.
+	var is_item: bool = e.get("type", "") == "item" and ItemIcon.has_icon(e.get("id", ""))
+	if is_item:
+		if b.item_icon == null:
+			b.item_icon = ItemIcon.new("", 36.0)
+			b.item_icon.position = (SLOT_SIZE - Vector2(36, 36)) * 0.5
+			b.add_child(b.item_icon)
+			b.move_child(b.item_icon, b.icon_node.get_index() + 1)
+		b.item_icon.item_id = e["id"]
+	if b.item_icon != null:
+		b.item_icon.visible = is_item
+	b.icon_node.visible = not is_item
 	b.icon_node.kind = int(e.get("icon", 0))
 	b.icon_node.tint = e.get("color", COL_FRAME)
 	b.icon_node.queue_redraw()

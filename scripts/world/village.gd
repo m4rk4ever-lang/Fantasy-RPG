@@ -729,7 +729,7 @@ func _spawn_daily_life() -> void:
 		var pp: Array = people[pi]
 		var v := Villager.new()
 		if pi == 1:
-			v.display_name = "Maren Tull"
+			v.display_name = "Maren Tull · Potions"
 			provisioner = v
 		v.outfit = pp[4]
 		v.pose_anim = pp[3]
@@ -745,7 +745,7 @@ func _spawn_daily_life() -> void:
 		add_child(v)
 	# Sister Ilsabet of the Pale Archive, just inside the gate: pale robes, a ledger, watching the vale.
 	archivist = Villager.new()
-	archivist.display_name = "Sister Ilsabet"
+	archivist.display_name = "Sister Ilsabet · Pale Archive"
 	archivist.outfit = {"tunic": Color(0.84, 0.83, 0.79), "cloak": Color(0.55, 0.60, 0.68), "hair": Color(0.18, 0.16, 0.15), "hood": true, "kind": "hood", "hair_style": 2, "skin": Color("c99a7a")}
 	archivist.pose_anim = "Idle_Neutral"
 	var al: Array[String] = []
