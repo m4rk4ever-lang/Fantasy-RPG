@@ -110,6 +110,7 @@ func _ready() -> void:
 	_gull = _make_player(BUS_AMBIENCE, "gull")
 	_pads[0].stream = bank.pad_chords[0]
 	_pad_gain[0] = 1.0
+	_setup_web_audio()
 	if _unlocked:
 		_start_loops()
 
@@ -169,8 +170,58 @@ func _hook_node(n: Node) -> void:
 # --- Playback -----------------------------------------------------------------
 
 ## Plays a one-shot on the SFX bus. `jitter` randomizes pitch by +/- that fraction.
+# --- Web: browser Web Audio mirror (Safari-proof), see WebAudio -------------------
+var _web: bool = false
+var _web_t: float = 0.0
+var _sid: Dictionary = {}  # stream -> id
+
+
+func _setup_web_audio() -> void:
+	var ids: Array = bank.streams.keys()
+	for i: int in bank.pad_chords.size():
+		ids.append("pad_%d" % i)
+	if not WebAudio.setup(ids):
+		return
+	_web = true
+	for id: String in bank.streams:
+		_sid[bank.streams[id]] = id
+	for i: int in bank.pad_chords.size():
+		_sid[bank.pad_chords[i]] = "pad_%d" % i
+	_sid[_combat.stream] = "combat"
+	# Godot's own output stays silent on the web; the director's mix drives the browser's audio.
+	AudioServer.set_bus_volume_db(0, -80.0)
+	_unlocked = true
+
+
+func _web_mirror(delta: float) -> void:
+	_web_t -= delta
+	if _web_t > 0.0:
+		return
+	_web_t = 0.1
+	for b: String in ["Music", "SFX", "Ambience"]:
+		var bi: int = AudioServer.get_bus_index(b)
+		if bi >= 0:
+			WebAudio.bus(b, 0.0 if AudioServer.is_bus_mute(bi) else db_to_linear(AudioServer.get_bus_volume_db(bi)))
+	WebAudio.mute(AudioServer.is_bus_mute(0))
+	var loops: Dictionary = {"pad0": _pads[0], "pad1": _pads[1], "drone": _drone, "combat": _combat, "sea": _sea, "wind": _wind, "crickets": _crickets}
+	for key: String in loops:
+		var lp: AudioStreamPlayer = loops[key]
+		if lp.playing and lp.stream and _sid.has(lp.stream) and lp.volume_db > -59.0:
+			WebAudio.loop(key, _sid[lp.stream], db_to_linear(lp.volume_db), lp.pitch_scale, String(lp.bus))
+		else:
+			WebAudio.stop(key)
+
+
+func _web_play(id: String, vol: float, pitch: float, bus_name: String) -> void:
+	WebAudio.play(id, vol, maxf(pitch, 0.05), bus_name)
+	sfx_played += 1
+
+
 func play(id: String, volume_db: float = 0.0, pitch: float = 1.0, jitter: float = 0.0) -> void:
 	if not _unlocked or bank == null or not bank.streams.has(id):
+		return
+	if _web:
+		_web_play(id, db_to_linear(volume_db), pitch * (1.0 + _rng.randf_range(-jitter, jitter)), "SFX")
 		return
 	var p: AudioStreamPlayer = _sfx[_sfx_i]
 	_sfx_i = (_sfx_i + 1) % _sfx.size()
@@ -184,6 +235,13 @@ func play(id: String, volume_db: float = 0.0, pitch: float = 1.0, jitter: float 
 ## Plays a one-shot at a world position.
 func play_at(id: String, pos: Vector3, volume_db: float = 0.0, pitch: float = 1.0, jitter: float = 0.0) -> void:
 	if not _unlocked or bank == null or not bank.streams.has(id):
+		return
+	if _web:
+		var cam: Camera3D = get_viewport().get_camera_3d()
+		var d: float = cam.global_position.distance_to(pos) if cam else 0.0
+		if d > 60.0:
+			return
+		_web_play(id, db_to_linear(volume_db) / (1.0 + d / 9.0), pitch * (1.0 + _rng.randf_range(-jitter, jitter)), "SFX")
 		return
 	var p: AudioStreamPlayer3D = _sfx3d[_sfx3d_i]
 	_sfx3d_i = (_sfx3d_i + 1) % _sfx3d.size()
@@ -288,6 +346,8 @@ func _on_ui_click() -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	_time += delta
+	if _web:
+		_web_mirror(delta)
 	if not _unlocked:
 		# Fallback unlock: some browsers (Safari) deliver the first click to the page but another node
 		# may already have handled the event before _input reached us.
@@ -395,7 +455,10 @@ func _update_music(delta: float) -> void:
 			_harp_i = (_harp_i + 1) % _harp.size()
 			p.pitch_scale = pow(2.0, float(semis) / 12.0)
 			p.volume_db = _db(0.34 * explore * _rng.randf_range(0.75, 1.0))
-			p.play()
+			if _web:
+				_web_play("pluck", db_to_linear(p.volume_db), p.pitch_scale, "Music")
+			else:
+				p.play()
 
 	if combat_mix > 0.0 and not _combat.playing:
 		_combat.play(_combat_pos)
@@ -424,4 +487,7 @@ func _update_ambience(delta: float) -> void:
 		if night < 0.35 and sd > 6.0 and not get_tree().paused:
 			_gull.volume_db = _db(_rng.randf_range(0.12, 0.3) * smoothstep(6.0, 20.0, sd))
 			_gull.pitch_scale = _rng.randf_range(0.88, 1.12)
-			_gull.play()
+			if _web:
+				_web_play("gull", db_to_linear(_gull.volume_db), _gull.pitch_scale, "Ambience")
+			else:
+				_gull.play()

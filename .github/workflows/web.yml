@@ -59,6 +59,12 @@ jobs:
           ~/godot-bin/godot --headless --export-release "Web" export/web/index.html
           test -f export/web/index.html
 
+      - name: Browser audio files
+        # Played by the browser's own Web Audio (Safari-proof), see scripts/audio/web_audio.gd.
+        run: |
+          mkdir -p export/web/audio
+          cp assets/audio/web/*.wav assets/audio/web/*.mp3 export/web/audio/
+
       - name: Cache-bust the game data
         # Browsers (Safari especially) kept serving an old index.pck after a deploy, so players saw
         # yesterday's world. Give the pack a name per commit so every deploy is fetched fresh.

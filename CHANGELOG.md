@@ -1,5 +1,9 @@
 # Changelog
 
+## 15-11-2026 (geluid in Safari)
+
+**Geluid in de browser herbouwd (eigenaar: geluid werkt niet in Safari).** Op het web speelt de browser zelf het geluid af via Web Audio, met vooraf gerenderde bestanden in `audio/` (alle procedurele geluiden, de opgenomen Kenney-geluiden en de orkestmuziek). De audiocontext wordt aangemaakt en gestart binnen de eerste klik of toetsaanslag, precies zoals Safari dat eist. Godot's eigen geluid staat op het web stil; de bestaande mix (muziek, gevechtslaag, zee, wind, krekels, meeuwen, harp, effecten, volumeschuiven, dempen) stuurt de browserspeler aan. Getest in Chromium: na de eerste klik is de context actief en spelen de geluiden. Bestanden worden gemaakt met `tools/export_web_audio.gd`.
+
 ## 15-11-2026 (levendiger dorp, geen overlappende huizen, verse builds)
 
 **Gebouwd**
