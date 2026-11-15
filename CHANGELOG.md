@@ -1,5 +1,23 @@
 # Changelog
 
+## 15-11-2026 (verfijnd naar de referenties, met eigen modellen)
+
+Eigenaar: verfijn met de eigen modellen waar ze niet passen bij de referenties (Quaternius Medieval Village, Stylized Nature, Universal Base Characters). Wat niet paste en wat er nu staat:
+
+**Gebouwd**
+- **Huizen:** de begane grond van huizen met twee verdiepingen is nu van steen met hoekstenen. De bovenverdieping is gepleisterd vakwerk dat over de straat uitsteekt, met zichtbare balkkoppen eronder. Huizen met één verdieping hebben een stenen plint. Het vakwerk is zwaarder, de daken zijn steiler (ongeveer 45 graden) en in de topgevels zit vakwerk met een makelaar en schoren.
+- **Details:** een afdakje boven de deur bij huizen met één verdieping en een houtschuur met een stapel brandhout tegen enkele huizen. De huizen houden daar ruimte voor, zodat er niets door elkaar steekt.
+- **Struiken en boomkruinen:** zachte ronde trossen van veel kleine blaadjes in plaats van een paar grote puntige bladeren.
+- **Sister Ilsabet** draagt nu een lang licht gewaad met kap, schoudermantel, sjerp en wijde mouwen in plaats van leer. Dezelfde gewaden kunnen voor andere geestelijken en geleerden gebruikt worden.
+
+![Dorp](docs/screenshots/2026-11-15/11_dorp_huizen.png)
+![Overstek](docs/screenshots/2026-11-15/12_huis_overstek.png)
+![Ilsabet](docs/screenshots/2026-11-15/13_ilsabet_gewaad.png)
+![Struiken](docs/screenshots/2026-11-15/14_struiken.png)
+
+**Zelfcontrole**
+- Diepte: ja | Landmark: Veilspire | Palet: ja | Game of demo: game | Zwakste deel: de gezichten en handen van de basismodellen, en de hekken (rechte balken). Volgende stap op dezelfde manier: hekken, kar, kraam en steiger.
+
 ## 15-11-2026 (dagritme, bergen, Hollowed-gezicht)
 
 De Quaternius-packs zijn nog niet binnen (sites geblokkeerd, `incoming/` is leeg). Daarom verder met de review-punten die niet van die packs afhangen.

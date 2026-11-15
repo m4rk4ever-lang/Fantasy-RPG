@@ -76,12 +76,12 @@ func build(p_arena: TestArena) -> void:
 	for it: int in 40:
 		var moved: bool = false
 		for i: int in pos.size():
-			var ri: float = 0.5 * Vector2(houses[i].z + 0.9, depths[i] + 1.1).length() + 0.6
+			var ri: float = 0.5 * Vector2(houses[i].z + 0.9 + (2.8 if i % 3 == 1 else 0.0), depths[i] + 1.8).length() + 0.6
 			# Away from other houses.
 			for j: int in pos.size():
 				if j == i:
 					continue
-				var rj: float = 0.5 * Vector2(houses[j].z + 0.9, depths[j] + 1.1).length() + 0.6
+				var rj: float = 0.5 * Vector2(houses[j].z + 0.9 + (2.8 if j % 3 == 1 else 0.0), depths[j] + 1.8).length() + 0.6
 				var d: Vector2 = pos[i] - pos[j]
 				var gap: float = ri + rj - d.length()
 				if gap > 0.0:
@@ -194,35 +194,60 @@ func _house(at: Vector3, width: float, depth: float, storeys: int, roof_col: Col
 
 	# Stone foundation.
 	_kit.box(xf * Transform3D(Basis(), Vector3(0, -found_h * 0.5, 0)), Vector3(width + 0.35, found_h, depth + 0.35), COL_STONE)
-	# Plaster walls.
-	_kit.box(xf * Transform3D(Basis(), Vector3(0, wall_h * 0.5, 0)), Vector3(width, wall_h, depth), COL_PLASTER)
 	_collider(xf * Transform3D(Basis(), Vector3(0, (wall_h - found_h) * 0.5, 0)), Vector3(width + 0.35, wall_h + found_h, depth + 0.35))
-	# Timber frame: posts on front and back, beams at each storey.
-	var t: float = 0.16
+	# Walls, refined toward a medieval village kit (owner 15-11-2026): a stone ground floor with
+	# corner quoins, a plastered and timber-framed upper floor that juts out over the street
+	# (jetty), heavier beams, and half-timbering in the gables. One-storey houses get a stone base band.
+	var t: float = 0.2
 	var hw: float = width * 0.5
 	var hd: float = depth * 0.5
-	var posts: int = int(width / 1.6) + 1
+	var jet: float = 0.32 if storeys > 1 else 0.0
+	var top_hd: float = hd + jet
+	var stone_h: float = 2.7 if storeys > 1 else 0.85
+	_kit.box(xf * Transform3D(Basis(), Vector3(0, stone_h * 0.5, 0)), Vector3(width + (0.0 if storeys > 1 else 0.08), stone_h, depth + (0.0 if storeys > 1 else 0.08)), COL_STONE)
+	# Quoins: alternating long and short corner stones standing slightly proud of the wall.
+	var qn: int = int(stone_h / 0.34)
+	for cx: float in [-1.0, 1.0]:
+		for cz: float in [-1.0, 1.0]:
+			for qi: int in qn:
+				var longx: bool = qi % 2 == 0
+				var qs := Vector3(0.62 if longx else 0.36, 0.3, 0.36 if longx else 0.62)
+				var qc := Vector3(cx * (hw - qs.x * 0.5 + 0.05), 0.17 + qi * 0.34, cz * (hd - qs.z * 0.5 + 0.05))
+				_kit.box(xf * Transform3D(Basis(), qc), qs, COL_STONE.lightened(0.08 if qi % 2 == 0 else 0.0))
+	# Plaster above the stone.
+	var pl_h: float = wall_h - stone_h
+	_kit.box(xf * Transform3D(Basis(), Vector3(0, stone_h + pl_h * 0.5, 0)), Vector3(width, pl_h, top_hd * 2.0), COL_PLASTER)
+	if jet > 0.0:
+		# Joist ends under the jetty.
+		for side_j: float in [-1.0, 1.0]:
+			for k: int in int(width / 0.55) + 1:
+				var jx: float = -hw + 0.2 + k * 0.55
+				if jx > hw - 0.1:
+					break
+				_kit.box(xf * Transform3D(Basis(), Vector3(jx, stone_h - 0.09, side_j * (hd + jet * 0.5))), Vector3(0.14, 0.16, jet + 0.06), COL_TIMBER)
+			_kit.box(xf * Transform3D(Basis(), Vector3(0, stone_h + 0.06, side_j * (top_hd + 0.03))), Vector3(width + 0.14, 0.2, 0.14), COL_TIMBER)
+	# Timber frame on the plastered part: posts, rails and braces.
+	var posts: int = int(width / 1.4) + 1
+	var fb: float = stone_h
 	for side: float in [-1.0, 1.0]:
+		var zf: float = side * (top_hd + 0.04)
 		for k: int in posts + 1:
 			var px: float = lerpf(-hw, hw, float(k) / posts)
-			_kit.box(xf * Transform3D(Basis(), Vector3(px, wall_h * 0.5, side * (hd + 0.03))), Vector3(t, wall_h, 0.08), COL_TIMBER)
-		for f: int in storeys + 1:
-			var by: float = minf(f * 2.7, wall_h - 0.08)
-			_kit.box(xf * Transform3D(Basis(), Vector3(0, by, side * (hd + 0.04))), Vector3(width + 0.1, t, 0.1), COL_TIMBER)
-		# Side walls: corner posts are shared; add a mid post and beams.
-		_kit.box(xf * Transform3D(Basis(), Vector3(side * (hw + 0.03), wall_h * 0.5, 0)), Vector3(0.08, wall_h, t), COL_TIMBER)
-		for f2: int in storeys + 1:
-			var by2: float = minf(f2 * 2.7, wall_h - 0.08)
-			_kit.box(xf * Transform3D(Basis(), Vector3(side * (hw + 0.04), by2, 0)), Vector3(0.1, t, depth + 0.1), COL_TIMBER)
-	# Diagonal braces on the upper storey give the classic timber look.
-	if storeys > 1:
+			_kit.box(xf * Transform3D(Basis(), Vector3(px, fb + pl_h * 0.5, zf)), Vector3(t, pl_h, 0.1), COL_TIMBER)
+		_kit.box(xf * Transform3D(Basis(), Vector3(0, wall_h - 0.1, zf)), Vector3(width + 0.14, t, 0.12), COL_TIMBER)
+		_kit.box(xf * Transform3D(Basis(), Vector3(0, fb + pl_h * 0.42, zf)), Vector3(width, 0.12, 0.09), COL_TIMBER)
+		# Braces in the outer bays.
 		for k2: int in [0, posts - 1]:
 			var x0: float = lerpf(-hw, hw, float(k2) / posts)
 			var x1: float = lerpf(-hw, hw, float(k2 + 1) / posts)
-			var mid := Vector3((x0 + x1) * 0.5, 4.05, hd + 0.05)
-			var ang: float = atan2(2.7, x1 - x0)
-			var len: float = Vector2(x1 - x0, 2.7).length()
-			_kit.box(xf * Transform3D(Basis(Vector3.BACK, ang if k2 == 0 else -ang), mid), Vector3(len, t, 0.08), COL_TIMBER)
+			var bh: float = pl_h * 0.42
+			var mid := Vector3((x0 + x1) * 0.5, fb + bh * 0.5, zf)
+			var ang: float = atan2(bh, x1 - x0)
+			_kit.box(xf * Transform3D(Basis(Vector3.BACK, ang if k2 == 0 else -ang), mid), Vector3(Vector2(x1 - x0, bh).length(), 0.13, 0.09), COL_TIMBER)
+		# Side walls: corner posts and rails.
+		_kit.box(xf * Transform3D(Basis(), Vector3(side * (hw + 0.04), fb + pl_h * 0.5, 0)), Vector3(0.1, pl_h, t), COL_TIMBER)
+		_kit.box(xf * Transform3D(Basis(), Vector3(side * (hw + 0.04), wall_h - 0.1, 0)), Vector3(0.12, t, top_hd * 2.0 + 0.1), COL_TIMBER)
+		_kit.box(xf * Transform3D(Basis(), Vector3(side * (hw + 0.04), fb + pl_h * 0.42, 0)), Vector3(0.09, 0.12, top_hd * 2.0), COL_TIMBER)
 	# Door with frame.
 	_kit.box(xf * Transform3D(Basis(), Vector3(0, 1.0, hd + 0.06)), Vector3(1.1, 2.0, 0.08), COL_PLANK_DARK)
 	_kit.box(xf * Transform3D(Basis(), Vector3(0, 2.07, hd + 0.08)), Vector3(1.5, t, 0.14), COL_TIMBER)
@@ -235,6 +260,36 @@ func _house(at: Vector3, width: float, depth: float, storeys: int, roof_col: Col
 	_kit.box(xf * Transform3D(Basis(), Vector3(0.4, 1.02, hd + 0.13)), Vector3(0.07, 0.07, 0.06), COL_BRASS)  # Handle.
 	# Front step.
 	_kit.box(xf * Transform3D(Basis(), Vector3(0, -0.2, hd + 0.6)), Vector3(1.6, 0.4, 0.8), COL_STONE)
+	# Door hood on single-storey houses (the jetty shelters the door on the others).
+	if storeys == 1:
+		var dh := xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 2.45, hd + 0.42))
+		_kit.gable(dh, Vector3(0.9, 0.42, 1.9), roof_col)
+		for bs: float in [-1.0, 1.0]:
+			_kit.box(xf * Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3(bs * 0.82, 2.22, hd + 0.2)), Vector3(0.1, 0.1, 0.5), COL_TIMBER)
+	# Lean-to woodshed with a log stack on some houses.
+	if index % 3 == 1:
+		var sx: float = hw + 0.75
+		var shed_h: float = 2.0
+		for pz: float in [-0.9, 0.9]:
+			_kit.box(xf * Transform3D(Basis(), Vector3(sx + 0.55, shed_h * 0.5 - 0.1, pz)), Vector3(0.14, shed_h, 0.14), COL_TIMBER)
+		_collider(xf * Transform3D(Basis(), Vector3(sx, 0.9, 0)), Vector3(1.4, 1.8, 2.2))
+		var sl: float = atan2(0.5, 1.4)
+		_kit.box(xf * Transform3D(Basis(Vector3.BACK, -sl), Vector3(sx, shed_h + 0.2, 0)), Vector3(1.6, 0.08, 2.3), COL_PLANK_DARK)
+		var lr := RandomNumberGenerator.new()
+		lr.seed = index * 31
+		# Split firewood stacked under the lean-to, cut ends facing out (pale end grain, dark bark).
+		var logb := Basis(Vector3.BACK, PI * 0.5)
+		for row: int in 7:
+			for col: int in 9:
+				if row == 6 and col % 3 != 1:
+					continue
+				var lp := Vector3(sx + 0.05 + lr.randf_range(-0.04, 0.04), 0.1 + row * 0.19, -0.84 + col * 0.21 + (row % 2) * 0.1)
+				if lp.z > 0.95:
+					continue
+				var lrad: float = lr.randf_range(0.08, 0.1)
+				var bark: Color = Color(0.30, 0.22, 0.16, 1.0).darkened(lr.randf() * 0.25)
+				_kit.cylinder(xf * Transform3D(logb, lp), lrad, lrad, 0.5, 8, bark)
+				_kit.cylinder(xf * Transform3D(logb, lp + Vector3(0.255, 0, 0)), lrad * 0.85, lrad * 0.85, 0.012, 8, Color(0.80, 0.64, 0.44, 1.0))
 	# Windows: front and sides, each storey. Lit windows glow at dusk.
 	for f3: int in storeys:
 		var wy: float = 1.5 + f3 * 2.7
@@ -245,13 +300,21 @@ func _house(at: Vector3, width: float, depth: float, storeys: int, roof_col: Col
 		for side2: float in [-1.0, 1.0]:
 			_window(xf * Transform3D(Basis(Vector3.UP, side2 * PI * 0.5), Vector3(side2 * (hw + 0.05), wy, 0)), false)
 	# Roof: ridge along local X, with overhang.
-	var roof_h: float = 1.6 + depth * 0.18
-	_kit.gable(xf * Transform3D(Basis(), Vector3(0, wall_h, 0)), Vector3(width + 0.9, roof_h, depth + 1.1), roof_col)
+	var tdepth: float = top_hd * 2.0
+	var roof_h: float = 0.9 + tdepth * 0.42  # Steeper, as in medieval villages (about 45 degrees).
+	_kit.gable(xf * Transform3D(Basis(), Vector3(0, wall_h, 0)), Vector3(width + 1.0, roof_h, tdepth + 1.2), roof_col)
+	var gh: float = roof_h * (tdepth / (tdepth + 1.2))
 	for side3: float in [-1.0, 1.0]:
-		_kit.gable_wall(xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(side3 * (hw + 0.02), wall_h, 0)), depth, roof_h * (depth / (depth + 1.1)), COL_PLASTER)
+		_kit.gable_wall(xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(side3 * (hw + 0.02), wall_h, 0)), tdepth, gh, COL_PLASTER)
+		# Half-timbering in the gable: a king post and two struts.
+		var gx: float = side3 * (hw + 0.07)
+		_kit.box(xf * Transform3D(Basis(), Vector3(gx, wall_h + gh * 0.45, 0)), Vector3(0.1, gh * 0.9, 0.18), COL_TIMBER)
+		for sz: float in [-1.0, 1.0]:
+			var sa: float = atan2(gh * 0.55, tdepth * 0.3)
+			_kit.box(xf * Transform3D(Basis(Vector3.RIGHT, -sz * sa), Vector3(gx, wall_h + gh * 0.28, sz * tdepth * 0.15)), Vector3(0.09, 0.14, Vector2(tdepth * 0.3, gh * 0.55).length()), COL_TIMBER)
 	# Ridge beam, eaves boards and barge boards give the roof a finished, thick edge.
-	var rl: float = width + 0.9
-	var rd: float = (depth + 1.1) * 0.5
+	var rl: float = width + 1.0
+	var rd: float = (tdepth + 1.2) * 0.5
 	_kit.box(xf * Transform3D(Basis(), Vector3(0, wall_h + roof_h + 0.02, 0)), Vector3(rl + 0.16, 0.16, 0.2), COL_TIMBER)
 	var slope: float = atan2(roof_h, rd)
 	var slope_len: float = Vector2(roof_h, rd).length()
@@ -753,7 +816,7 @@ func _spawn_daily_life() -> void:
 	# Sister Ilsabet of the Pale Archive, just inside the gate: pale robes, a ledger, watching the vale.
 	archivist = Villager.new()
 	archivist.display_name = "Sister Ilsabet · Pale Archive"
-	archivist.outfit = {"tunic": Color(0.84, 0.83, 0.79), "cloak": Color(0.55, 0.60, 0.68), "hair": Color(0.18, 0.16, 0.15), "hood": true, "kind": "hood", "hair_style": 2, "skin": Color("c99a7a")}
+	archivist.outfit = {"tunic": Color(0.84, 0.83, 0.79), "cloak": Color(0.55, 0.60, 0.68), "hair": Color(0.18, 0.16, 0.15), "hood": true, "kind": "hood", "hair_style": 2, "skin": Color("c99a7a"), "robe": Color(0.86, 0.85, 0.80), "robe_trim": Color(0.42, 0.47, 0.56)}
 	archivist.pose_anim = "Idle_Neutral"
 	var al: Array[String] = []
 	al.assign(["Every grain of Veil Dust was someone, once.", "The Archive pays fairly. The Archive also remembers who didn't sell."])

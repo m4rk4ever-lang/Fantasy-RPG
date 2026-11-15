@@ -33,6 +33,9 @@ var with_sword: bool = true
 var armored: bool = true
 ## Villager outfit: "" (plain), "apron", "hood" or "hat" (fisherman's sou'wester with beard).
 var outfit_kind: String = ""
+## Long robe over the body (scholars, priests). Alpha 0 = none. robe_trim colours hem, hood rim and sash.
+var robe: Color = Color(0, 0, 0, 0)
+var robe_trim: Color = Color("5b6c9e")
 ## Hair shape: 0 = swept with tied tail, 1 = short crop, 2 = bun with side locks.
 var hair_style: int = 0
 ## Mesh kits per pivot while building; `metal` selects the shiny armor material.
@@ -165,7 +168,41 @@ func _build_glb() -> void:
 		sword.add_child(sword_tip)
 	if armored and skel:
 		_build_gear(skel)
+	if robe.a > 0.0 and skel:
+		_build_robe(skel)
 	_play(idle_anim, 0.0)
+
+
+## A floor-length robe with a deep hood, shoulder mantle and sash: covers the base model's leathers,
+## so a scholar reads as a scholar (owner 15-11-2026: Sister Ilsabet wore leather).
+func _build_robe(skel: Skeleton3D) -> void:
+	var cloth: ShaderMaterial = ArmorKit.painted(robe, 0.12)
+	var shade: ShaderMaterial = ArmorKit.painted(robe.darkened(0.18), 0.1)
+	var trim: ShaderMaterial = ArmorKit.painted(robe_trim, 0.2)
+	var put := func(bone: String, mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO) -> void:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.position = pos
+		mi.rotation_degrees = rot
+		_bone_holder(skel, bone).add_child(mi)
+	# Body of the robe: chest down to the hips, then a wide skirt to the ankles.
+	var torso: Array = ArmorKit.band(0.15, 0.18, 0.42, 0.0)
+	put.call("Chest", torso[0], cloth, Vector3(0, -0.02, 0))
+	var skirt: Array = ArmorKit.band(0.19, 0.33, 0.98, 0.02)
+	put.call("Hips", skirt[0], cloth, Vector3(0, -0.4, 0))
+	put.call("Hips", skirt[2], trim, Vector3(0, -0.4, 0))
+	var sash: Array = ArmorKit.band(0.185, 0.19, 0.07, 0.0)
+	put.call("Hips", sash[0], trim, Vector3(0, 0.08, 0))
+	# Mantle over the shoulders and a deep hood.
+	put.call("Chest", ArmorKit.mantle(0.11, 0.3, 0.36, 6, 33), shade, Vector3(0, 0.17, -0.01))
+	var hood: Array = ArmorKit.shell(0.155, 0.18, 0.17, 1.75, 0.0, TAU, 0.02, 0.012)
+	put.call("Head", hood[0], cloth, Vector3(0, 0.17, -0.03), Vector3(-12, 0, 0))
+	put.call("Head", hood[1], trim, Vector3(0, 0.17, -0.03), Vector3(-12, 0, 0))
+	# Sleeves: wide cuffs over the forearms.
+	for side: String in ["L", "R"]:
+		var cuff: Array = ArmorKit.band(0.06, 0.09, 0.2, 0.012)
+		put.call("LowerArm." + side, cuff[0], cloth, Vector3(0, 0.12, 0))
 
 
 var _attachments: Dictionary = {}

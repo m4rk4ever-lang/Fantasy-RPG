@@ -1083,23 +1083,27 @@ static func leaf_texture() -> ImageTexture:
 	img.fill(Color(0, 0, 0, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	for k: int in 22:
-		var c := Vector2(rng.randf_range(22, 106), rng.randf_range(22, 106))
-		var ang: float = rng.randf() * TAU
+	# Many small, rounded leaves packed into a soft round clump (owner 15-11-2026: the bushes looked
+	# spiky, like a few huge paper leaves). Leaves are ~8% of the card, densest in the middle.
+	for k: int in 150:
+		var r: float = pow(rng.randf(), 0.7) * 50.0
+		var a0: float = rng.randf() * TAU
+		var c := Vector2(64, 64) + Vector2(cos(a0), sin(a0)) * r
+		var ang: float = a0 + rng.randf_range(-0.6, 0.6)
 		var ax := Vector2(cos(ang), sin(ang))
 		var ay := Vector2(-ax.y, ax.x)
-		var ln: float = rng.randf_range(13, 20)
-		var wd: float = ln * 0.45
-		var tone: float = rng.randf_range(0.55, 1.0)
+		var ln: float = rng.randf_range(6.0, 9.5)
+		var wd: float = ln * 0.62
+		var tone: float = rng.randf_range(0.5, 1.0) * (1.0 - r / 140.0)
 		for y: int in range(int(c.y - ln), int(c.y + ln) + 1):
 			for x: int in range(int(c.x - ln), int(c.x + ln) + 1):
 				if x < 0 or y < 0 or x >= n or y >= n:
 					continue
 				var d := Vector2(x, y) - c
 				var u: float = d.dot(ax) / ln
-				var v: float = d.dot(ay) / (wd * (1.0 - absf(u) * 0.6))
+				var v: float = d.dot(ay) / (wd * (1.0 - absf(u) * 0.35))
 				if u * u + v * v <= 1.0:
-					var vein: float = 1.0 - 0.25 * exp(-v * v * 30.0)
+					var vein: float = 1.0 - 0.18 * exp(-v * v * 30.0)
 					img.set_pixel(x, y, Color(tone * vein, tone * vein, tone * vein, 1.0))
 	img.generate_mipmaps()
 	_leaf_tex = ImageTexture.create_from_image(img)
