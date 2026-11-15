@@ -1,5 +1,18 @@
 # Changelog
 
+## 15-11-2026 (levendiger dorp, geen overlappende huizen, verse builds)
+
+**Gebouwd**
+- **Huizen overlappen niet meer:** voor het bouwen worden de plattegronden (met dakoverstek) uit elkaar geduwd en van de straat af gehouden.
+- **Dorpsleven:** een visser met hengel op de steiger, de vrouw achter de visstal, iemand aan de put, een nettenboeter bij de rekken (allemaal met een werk-animatie en eigen zinnen in de chat), twee kinderen die elkaar achterna zitten rond het plein, en kippen die rondscharrelen en pikken tussen de huizen.
+- **Altijd de nieuwste versie in de browser:** het spelbestand krijgt per publicatie een eigen naam, zodat Safari geen oude wereld meer uit de cache laadt. Dat verklaart waarschijnlijk de oude trap en de oude boten die de eigenaar nog zag.
+
+**Geluid**
+- In Chromium getest met een teller op de geluidsuitvoer: na de eerste klik starten er direct geluiden (14 binnen 7 s). De geluidscode werkt dus; in Safari blijft het onbevestigd.
+
+![Saltwick van boven](docs/screenshots/2026-11-14/saltwick_boven.png)
+![Leven in Saltwick](docs/screenshots/2026-11-14/saltwick_leven.png)
+
 ## 14-11-2026 (wereldbouw opnieuw, schaal, boten, geluid, interface)
 
 **Gebouwd**

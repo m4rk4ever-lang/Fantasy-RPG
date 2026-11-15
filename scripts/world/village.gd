@@ -61,14 +61,44 @@ func build(p_arena: TestArena) -> void:
 		Vector4(27.5, -14.5, 6.0, 1), Vector4(29.5, 8.5, 6.8, 2), Vector4(19.5, 16.0, 5.4, 1),
 		Vector4(24.5, 26.0, 6.0, 2),
 	]
+	# No house may stand in another or on the lane: settle the footprints first (owner, 15-11-2026).
+	var depths: Array[float] = []
+	var pos: Array[Vector2] = []
+	for h: Vector4 in houses:
+		depths.append(4.4 + _rng.randf() * 1.2)
+		pos.append(Vector2(h.x, h.y))
+	for it: int in 40:
+		var moved: bool = false
+		for i: int in pos.size():
+			var ri: float = 0.5 * Vector2(houses[i].z + 0.9, depths[i] + 1.1).length() + 0.6
+			# Away from other houses.
+			for j: int in pos.size():
+				if j == i:
+					continue
+				var rj: float = 0.5 * Vector2(houses[j].z + 0.9, depths[j] + 1.1).length() + 0.6
+				var d: Vector2 = pos[i] - pos[j]
+				var gap: float = ri + rj - d.length()
+				if gap > 0.0:
+					pos[i] += d.normalized() * gap * 0.5
+					moved = true
+			# Off the lane: the front keeps a few metres of street.
+			var at0: Vector3 = _spot(pos[i].x, pos[i].y)
+			var lp: Vector3 = _lane_point_near(at0)
+			var to_house := Vector2((at0 - lp).dot(_sea()), (at0 - lp).dot(_along()))
+			var need: float = depths[i] * 0.5 + 2.4
+			if to_house.length() < need:
+				pos[i] += to_house.normalized() * (need - to_house.length())
+				moved = true
+		if not moved:
+			break
 	for i: int in houses.size():
 		var h: Vector4 = houses[i]
-		var at: Vector3 = _spot(h.x, h.y)
+		var at: Vector3 = _spot(pos[i].x, pos[i].y)
 		var lane: Vector3 = _lane_point_near(at)
 		var face: Vector3 = Vector3(lane.x - at.x, 0, lane.z - at.z).normalized()
 		var roof: Color = (COL_ROOF_A if _rng.randf() < 0.5 else COL_ROOF_B).lerp(Color(0.45, 0.38, 0.33, 0.8), _rng.randf() * 0.25)
 		roof.a = 0.8
-		_house(at, h.z, 4.4 + _rng.randf() * 1.2, int(h.w), roof, i, face)
+		_house(at, h.z, depths[i], int(h.w), roof, i, face)
 	_pier(-4.0)
 	_pier_short(19.0)
 	_props()
@@ -95,6 +125,7 @@ func build(p_arena: TestArena) -> void:
 	_gulls_build()
 	_villagers()
 	brenna = spawn_brenna()
+	_spawn_daily_life()
 
 
 func _collider(xf: Transform3D, size: Vector3) -> void:
@@ -682,6 +713,62 @@ func _villagers() -> void:
 
 
 ## Brenna Gale, harbourmaster: quest giver at the pier head.
+## People at work and animals about: a fisher on the pier, the stall keeper, someone at the well,
+## a net mender by the racks, children chasing round the square, and chickens between the houses.
+func _spawn_daily_life() -> void:
+	var people: Array = [
+		# [s, t, face (s, t), pose, outfit, lines, scale]
+		[37.5, -4.9, Vector2(1, -0.3), "Idle_Neutral", {"tunic": Color(0.42, 0.36, 0.30), "cloak": Color(0.30, 0.34, 0.40), "kind": "hat", "hair_style": 1}, ["Shh. They can hear you, you know. The fish.", "Third day without a bite. The sea's sulking."], 0.95],
+		[26.6, 4.2, Vector2(-1, -0.2), "Interact", {"tunic": Color(0.60, 0.30, 0.24), "cloak": Color(0.85, 0.80, 0.70), "kind": "apron", "hair_style": 2}, ["Mackerel! Herring! Something that might be cod!", "Fresh this morning. Which morning, I couldn't say."], 0.95],
+		[19.4, 6.4, Vector2(0, -1), "Interact", {"tunic": Color(0.36, 0.46, 0.38), "cloak": Color(0.62, 0.55, 0.42), "hood": true, "kind": "hood", "hair_style": 2}, ["The well's deeper since the shard came. Don't ask me how.", "Water's cold as a Warden's welcome."], 0.95],
+		[32.6, 9.0, Vector2(1, 0), "Interact", {"tunic": Color(0.46, 0.40, 0.33), "cloak": Color(0.36, 0.30, 0.26), "kind": "", "hair_style": 1}, ["Every knot a prayer. Every hole a sermon.", "Gulls ate my lunch. Again."], 0.95],
+	]
+	for pp: Array in people:
+		var v := Villager.new()
+		v.outfit = pp[4]
+		v.pose_anim = pp[3]
+		var lines: Array[String] = []
+		lines.assign(pp[5])
+		v.lines = lines
+		v.body_scale = pp[6]
+		var p: Vector3 = _sea() * float(pp[0]) + _along() * float(pp[1])
+		v.route = [p]
+		var f: Vector2 = pp[2]
+		v.face_dir = (_sea() * f.x + _along() * f.y).normalized()
+		v.arena = arena
+		add_child(v)
+	# A fishing rod over the pier edge for the fisher.
+	var rod_base: Vector3 = _spot(37.9, -4.6) + Vector3(0, 0.0, 0)
+	rod_base.y = maxf(rod_base.y, 0.61) + 0.9
+	var rdir: Vector3 = (_sea() * 1.0 + Vector3.UP * 0.55).normalized()
+	_kit.cylinder(Transform3D(Basis(Quaternion(Vector3.UP, rdir)), rod_base + rdir * 1.3), 0.01, 0.025, 2.6, 6, COL_TIMBER)
+	# Two children chasing each other round the square.
+	for c: int in 2:
+		var kid := Villager.new()
+		kid.outfit = {"tunic": [Color(0.70, 0.55, 0.30), Color(0.40, 0.50, 0.65)][c], "cloak": Color(0.5, 0.45, 0.4), "hair_style": c}
+		kid.body_scale = 0.62
+		kid.speed = 3.2
+		var r: Array[Vector3] = []
+		for k: int in 6:
+			var a: float = TAU * float(k) / 6.0 + c * 0.5
+			var q: Vector2 = Vector2(21.0, 2.5) + Vector2(cos(a) * 3.6, sin(a) * 4.2)
+			r.append(_sea() * q.x + _along() * q.y)
+		kid.route = r
+		var kl: Array[String] = []
+		kl.assign(["You're it!", "Can't catch me!"] if c == 0 else ["Not fair!", "Wait for me!"])
+		kid.lines = kl
+		kid.arena = arena
+		add_child(kid)
+	# Chickens between the houses.
+	for h: Vector2 in [Vector2(17.5, -3.0), Vector2(22.0, 13.5), Vector2(25.0, -10.5)]:
+		for n: int in 2 + (int(h.x) % 2):
+			var ch := Critter.new()
+			ch.arena = arena
+			ch.home = _sea() * h.x + _along() * h.y + Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1))
+			ch.roam = 3.0
+			add_child(ch)
+
+
 func spawn_brenna() -> Villager:
 	var b := Villager.new()
 	b.display_name = "Brenna Gale"

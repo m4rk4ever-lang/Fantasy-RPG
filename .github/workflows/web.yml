@@ -59,6 +59,15 @@ jobs:
           ~/godot-bin/godot --headless --export-release "Web" export/web/index.html
           test -f export/web/index.html
 
+      - name: Cache-bust the game data
+        # Browsers (Safari especially) kept serving an old index.pck after a deploy, so players saw
+        # yesterday's world. Give the pack a name per commit so every deploy is fetched fresh.
+        run: |
+          SHORT=${GITHUB_SHA::8}
+          mv export/web/index.pck "export/web/index-${SHORT}.pck"
+          sed -i "s/\"executable\":\"index\"/\"executable\":\"index\",\"mainPack\":\"index-${SHORT}.pck\"/; s/\"index.pck\":/\"index-${SHORT}.pck\":/" export/web/index.html
+          grep -o '"mainPack":"[^"]*"' export/web/index.html
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

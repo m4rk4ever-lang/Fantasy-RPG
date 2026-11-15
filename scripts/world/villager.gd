@@ -12,6 +12,10 @@ var lines: Array[String] = []
 ## Named NPCs can be clicked to talk (group "npcs") and show a name tag.
 var display_name: String = ""
 var face_dir: Vector3 = Vector3.ZERO
+## Looping animation while standing (e.g. "Interact" for work, "Idle_Neutral"); empty = plain idle.
+var pose_anim: String = ""
+## 1.0 adult; children are smaller and quicker.
+var body_scale: float = 0.95
 var _tag: Label3D
 var _marker: Label3D
 
@@ -46,12 +50,12 @@ func _ready() -> void:
 	_model.hair_style = outfit.get("hair_style", 1)
 	# Imported CC0 body (smooth, animated); clothes recoloured to the outfit.
 	_model.glb_path = "res://assets/models/quaternius/%s.glb" % ("hooded_adventurer" if _model.outfit_kind == "hood" or _model.hair_style == 2 else "adventurer")
-	_model.idle_anim = "Idle"
+	_model.idle_anim = pose_anim if pose_anim != "" else "Idle"
 	_model.walk_rate = 6.5
 	_model.hide_meshes = ["Backpack"]
 	_model.tints = {"Green": _model.col_tunic, "LightGreen": _model.col_cloak, "Hair": _model.col_hair, "Brown2": _model.col_leather}
 	add_child(_model)
-	_model.scale = Vector3.ONE * 0.95
+	_model.scale = Vector3.ONE * body_scale
 	if not route.is_empty():
 		global_position = _ground(route[0])
 		_index = 1 % route.size()
