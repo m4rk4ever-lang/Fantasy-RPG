@@ -536,6 +536,38 @@ func _run() -> void:
 	pc.add_fury(100.0)
 	_check(is_equal_approx(pc.fury, PlayerCombat.MAX_FURY), "Fury caps at its maximum")
 
+	# Day rhythm (review 15-11-2026): villagers go indoors at night and come out in the morning.
+	var vil: Village = q_arena.village
+	_check(vil.doors.size() >= 5 and vil.townsfolk.size() >= 8, "Saltwick has doors and townsfolk with a day rhythm (%d)" % vil.townsfolk.size())
+	var dn: DayNight = q_arena.day_night
+	var was_running: bool = dn.running
+	dn.running = false
+	dn.time_of_day = 23.5
+	for v: Villager in vil.townsfolk:
+		v.speed = 40.0  # Hurry them along for the test.
+	await create_timer(4.0).timeout
+	var inside: int = 0
+	for v: Villager in vil.townsfolk:
+		if not v.visible:
+			inside += 1
+	var watch_out: bool = false
+	for v: Villager in vil.townsfolk:
+		if v.has_meta("watch") and v.visible:
+			watch_out = true
+	_check(inside >= vil.townsfolk.size() - 3, "at night most villagers are indoors (%d of %d)" % [inside, vil.townsfolk.size()])
+	_check(watch_out, "the night watch walks the lane at night")
+	_check(vil.brenna.visible and vil.provisioner.visible, "Brenna and the provisioner stay available")
+	dn.time_of_day = 10.0
+	await create_timer(3.0).timeout
+	var out: int = 0
+	for v: Villager in vil.townsfolk:
+		if v.visible:
+			out += 1
+	_check(out >= vil.townsfolk.size() - 1, "in the morning they come back out (%d)" % out)
+	for v: Villager in vil.townsfolk:
+		v.speed = 1.7
+	dn.running = was_running
+
 	# Frame time indication (headless, physics only).
 	var t0: int = Time.get_ticks_usec()
 	await _frames(60)

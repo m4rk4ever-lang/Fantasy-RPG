@@ -171,13 +171,19 @@ func _build_environment() -> void:
 	environment.glow_hdr_threshold = 1.1
 	# Atmospheric perspective: distance fog tinted like the horizon sky.
 	environment.fog_enabled = true
-	environment.fog_light_color = Color("b6c4cf")
+	environment.fog_light_color = Color("a7b6c4")
 	environment.fog_light_energy = 1.0
-	environment.fog_sun_scatter = 0.25
-	environment.fog_density = 0.0012
+	environment.fog_sun_scatter = 0.12
+	# Depth fog (15-11-2026): the exponential fog washed the mountain ring out to white. Now the vale
+	# stays clear, haze builds from 120 m and the far ridges still show rock, forest and snow.
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_depth_begin = 120.0
+	environment.fog_depth_end = 1600.0
+	environment.fog_depth_curve = 1.6
+	environment.fog_density = 0.55
 	environment.fog_sky_affect = 0.0
 	environment.fog_height = 8.0
-	environment.fog_height_density = 0.0015
+	environment.fog_height_density = 0.0004
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 0.95
 	environment.adjustment_contrast = 1.08
@@ -286,9 +292,12 @@ func _build_terrain() -> void:
 
 
 ## Ring of mountains beyond the playable valley. Visual only.
+## Mountain ring around the vale (review 15-11-2026: was grey-white and flat). Slate flanks with
+## rock bands, a snow line on the high peaks, and dark forest on the lower slopes (one MultiMesh of
+## low-poly pine silhouettes, so it costs a single draw call).
 func _build_far_mountains() -> void:
-	var seg: int = 128
-	var rings: int = 18
+	var seg: int = 192
+	var rings: int = 26
 	var r0: float = 110.0
 	var r1: float = 900.0
 	var st := SurfaceTool.new()
@@ -299,6 +308,8 @@ func _build_far_mountains() -> void:
 	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	ridge.fractal_octaves = 5
 	ridge.frequency = 0.004
+	var heights := PackedFloat32Array()
+	var pts := PackedVector3Array()
 	for k: int in rings + 1:
 		var t: float = float(k) / rings
 		var r: float = lerpf(r0, r1, pow(t, 1.4))
@@ -307,13 +318,15 @@ func _build_far_mountains() -> void:
 			var x: float = cos(ang) * r
 			var z: float = sin(ang) * r
 			var profile: float = smoothstep(0.0, 0.35, t) * (1.0 - smoothstep(0.75, 1.0, t))
-			var h: float = (ridge.get_noise_2d(x, z) * 0.5 + 0.5) * 150.0 * profile + 28.0 * smoothstep(0.0, 0.1, t)
+			var h: float = (ridge.get_noise_2d(x, z) * 0.5 + 0.5) * 165.0 * profile + 28.0 * smoothstep(0.0, 0.1, t)
 			# One dominant snow peak as a far landmark.
 			var dang: float = absf(angle_difference(ang, PEAK_DIR))
 			h += exp(-dang * dang * 40.0) * exp(-pow((r - 420.0) / 120.0, 2.0)) * 260.0
 			# Open the ring toward the sea so the bay has a horizon.
 			var sea_ang: float = absf(angle_difference(ang, atan2(SEA_DIR.y, SEA_DIR.x)))
 			h = lerpf(-30.0, h, smoothstep(0.35, 0.95, sea_ang))
+			heights.append(h - 4.0)
+			pts.append(Vector3(x, h - 4.0, z))
 			st.add_vertex(Vector3(x, h - 4.0, z))
 	for k: int in rings:
 		for s: int in seg:
@@ -328,24 +341,77 @@ func _build_far_mountains() -> void:
 			st.add_index(c)
 			st.add_index(d)
 	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
 	var mi := MeshInstance3D.new()
 	mi.name = "FarMountains"
-	mi.mesh = st.commit()
+	mi.mesh = mesh
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/terrain.gdshader")
-	mat.set_shader_parameter("snow_height", 150.0)
-	mat.set_shader_parameter("snow_blend", 20.0)
-	mat.set_shader_parameter("strata_freq", 0.12)
-	mat.set_shader_parameter("strata_amount", 0.3)
-	mat.set_shader_parameter("rock_color", Color("4f5d8c"))
-	mat.set_shader_parameter("rock_light", Color("8d97b3"))
-	mat.set_shader_parameter("grass_color", Color("55702e"))
-	mat.set_shader_parameter("grass_dark", Color("344c22"))
-	mat.set_shader_parameter("rock_slope", 0.82)
+	mat.set_shader_parameter("snow_height", 135.0)
+	mat.set_shader_parameter("snow_blend", 14.0)
+	mat.set_shader_parameter("strata_freq", 0.09)
+	mat.set_shader_parameter("strata_amount", 0.45)
+	mat.set_shader_parameter("rock_color", Color("3c4556"))
+	mat.set_shader_parameter("rock_light", Color("6f7787"))
+	mat.set_shader_parameter("grass_color", Color("4a6630"))
+	mat.set_shader_parameter("grass_dark", Color("2a3d1f"))
+	mat.set_shader_parameter("rock_slope", 0.88)
 	mat.set_shader_parameter("detail_scale", 0.02)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	_build_far_forest(pts, seg, rings)
+
+
+## Dark pines on the lower, gentler mountain slopes: a clear forest line below bare rock and snow.
+func _build_far_forest(pts: PackedVector3Array, seg: int, rings: int) -> void:
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 1.0
+	cone.height = 1.0
+	cone.radial_segments = 5
+	cone.rings = 1
+	cone.cap_bottom = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2468
+	var xs: Array[Transform3D] = []
+	var cols: Array[Color] = []
+	var target: int = 2600
+	var tries: int = 0
+	while xs.size() < target and tries < target * 6:
+		tries += 1
+		var k: int = rng.randi_range(1, rings - 4)
+		var s: int = rng.randi_range(0, seg - 1)
+		var a: Vector3 = pts[k * (seg + 1) + s]
+		var b: Vector3 = pts[k * (seg + 1) + s + 1]
+		var c: Vector3 = pts[(k + 1) * (seg + 1) + s]
+		var u: float = rng.randf()
+		var v: float = rng.randf() * (1.0 - u)
+		var p: Vector3 = a + (b - a) * u + (c - a) * v
+		if p.y < 6.0 or p.y > 95.0 - rng.randf() * 25.0:
+			continue  # Below: shore and valley floor. Above: the tree line.
+		var n: Vector3 = (b - a).cross(c - a).normalized()
+		if absf(n.y) < 0.62:
+			continue  # Too steep: bare rock.
+		var hgt: float = rng.randf_range(6.5, 11.0)
+		var wid: float = hgt * rng.randf_range(0.24, 0.3)
+		xs.append(Transform3D(Basis().scaled(Vector3(wid, hgt, wid)), p + Vector3.UP * (hgt * 0.5 - 1.0)))
+		cols.append(Color(0.13, 0.22, 0.14).lerp(Color(0.20, 0.30, 0.17), rng.randf()))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = cone
+	mm.instance_count = xs.size()
+	for i: int in xs.size():
+		mm.set_instance_transform(i, xs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "FarForest"
+	mmi.multimesh = mm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.11, 0.19, 0.12)
+	fm.roughness = 1.0
+	mmi.material_override = fm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 
 func _stone_mat(color: Color = Color("e6e1d3"), roughness: float = 0.85) -> StandardMaterial3D:

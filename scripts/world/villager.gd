@@ -19,6 +19,19 @@ var body_scale: float = 0.95
 var _tag: Label3D
 var _marker: Label3D
 
+## Day rhythm (review 15-11-2026): at work in work_hours, on the square in the evening, at home
+## (indoors, hidden) at night. home = Vector3.INF keeps the villager out all day (quest givers).
+var home: Vector3 = Vector3.INF
+var evening_spot: Vector3 = Vector3.INF
+var work_hours: Vector2 = Vector2(6.5, 19.0)
+var bed_hour: float = 22.0
+var phase: String = "work"
+var _goto: Vector3 = Vector3.INF
+var _arrived: bool = false
+var _phase_check: float = 0.0
+var _work_pose: String = ""
+var _leg_target: Vector3 = Vector3.INF
+
 var _label: Label3D
 var _line_timer: float = 0.0
 var _line_index: int = 0
@@ -27,7 +40,6 @@ var _model: HeroModel
 ## Path for the current leg of the route (around houses, fences, crates), from the NavGrid.
 var _leg: PackedVector3Array = PackedVector3Array()
 var _leg_i: int = 0
-var _leg_for: int = -1
 var _index: int = 0
 var _wait: float = 0.0
 var _facing: float = 0.0
@@ -51,8 +63,9 @@ func _ready() -> void:
 	# Imported CC0 body (smooth, animated); clothes recoloured to the outfit.
 	_model.glb_path = "res://assets/models/quaternius/%s.glb" % ("hooded_adventurer" if _model.outfit_kind == "hood" or _model.hair_style == 2 else "adventurer")
 	_model.idle_anim = pose_anim if pose_anim != "" else "Idle"
+	_work_pose = _model.idle_anim
 	_model.walk_rate = 6.5
-	_model.hide_meshes = ["Backpack"]
+	_model.hide_meshes = ["Backpack", "Sword"]
 	_model.tints = {"Green": _model.col_tunic, "LightGreen": _model.col_cloak, "Hair": _model.col_hair, "Brown2": _model.col_leather}
 	add_child(_model)
 	_model.scale = Vector3.ONE * body_scale
@@ -72,8 +85,8 @@ func _ready() -> void:
 		_tag.modulate = Color("f2d48a")
 		_tag.outline_modulate = Color(0.12, 0.13, 0.16, 0.9)
 		add_child(_tag)
-		if face_dir != Vector3.ZERO:
-			_facing = atan2(-face_dir.x, -face_dir.z)
+	if face_dir != Vector3.ZERO:
+		_facing = atan2(-face_dir.x, -face_dir.z)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.position.y = 2.25 if display_name == "" else 2.45
@@ -96,45 +109,122 @@ func _ground(p: Vector3) -> Vector3:
 	return Vector3(p.x, maxf(arena.height_at(p.x, p.z), 0.61), p.z)
 
 
+static func _in_hours(h: float, from: float, to: float) -> bool:
+	return (h >= from and h < to) if from <= to else (h >= from or h < to)
+
+
+func _hour() -> float:
+	if arena == null or arena.day_night == null:
+		return 12.0
+	return arena.day_night.time_of_day
+
+
+## Work, evening or home, from the clock. Sets where to go and which pose to hold.
+func _update_phase() -> void:
+	if home == Vector3.INF:
+		return
+	var h: float = _hour()
+	var want: String = "home"
+	if _in_hours(h, work_hours.x, work_hours.y):
+		want = "work"
+	elif evening_spot != Vector3.INF and _in_hours(h, work_hours.y, bed_hour):
+		want = "evening"
+	if want == phase:
+		return
+	if phase == "home" and not visible:
+		# Out of the front door.
+		global_position = _ground(home)
+		visible = true
+	phase = want
+	_arrived = false
+	match want:
+		"work":
+			_goto = Vector3.INF
+			_model.idle_anim = _work_pose
+			_index = 0
+		"evening":
+			_goto = evening_spot
+			_model.idle_anim = "Idle_Neutral"
+		"home":
+			_goto = home
+			_model.idle_anim = "Idle"
+
+
+## One step toward target along a planned leg (around houses and fences). Returns the walk blend.
+func _walk(target_in: Vector3, delta: float) -> float:
+	var target: Vector3 = _ground(target_in)
+	if _leg_target.distance_to(target) > 0.1:
+		_leg_target = target
+		_leg_i = 0
+		_leg = PackedVector3Array()
+		var nav: NavGrid = get_tree().get_first_node_in_group(&"navgrid") as NavGrid
+		if nav and nav.ready_built and arena and arena.height_at(target.x, target.z) > TestArena.WATER_LEVEL + 0.35:
+			_leg = nav.find_path(global_position, target)
+	var goal: Vector3 = target
+	while _leg_i < _leg.size():
+		var wp: Vector3 = _leg[_leg_i]
+		if Vector2(wp.x - global_position.x, wp.z - global_position.z).length() < 0.6 and _leg_i < _leg.size() - 1:
+			_leg_i += 1
+			continue
+		goal = Vector3(wp.x, target.y, wp.z) if _leg_i < _leg.size() - 1 else target
+		break
+	var to: Vector3 = goal - global_position
+	to.y = 0.0
+	var to_final: Vector3 = target - global_position
+	to_final.y = 0.0
+	if to_final.length() < 0.3:
+		_arrived = true
+		return 0.0
+	_arrived = false
+	var step: Vector3 = to.normalized() * minf(speed * delta, to.length())
+	global_position = _ground(global_position + step)
+	_facing = lerp_angle(_facing, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * delta))
+	return speed / 10.5 * 1.15
+
+
 func _process(delta: float) -> void:
+	_phase_check -= delta
+	if _phase_check <= 0.0:
+		_phase_check = 1.0 + _rng.randf() * 0.5
+		_update_phase()
+	if not visible:
+		return
 	_update_bark(delta)
-	if route.size() < 2:
+	if _goto != Vector3.INF:
+		var mv: float = 0.0 if _arrived else _walk(_goto, delta)
+		if _arrived:
+			if phase == "home":
+				visible = false  # Indoors.
+				_label.visible = false
+				return
+			if evening_spot != Vector3.INF and phase == "evening":
+				# Turn to the middle of the gathering.
+				var c: Vector3 = get_meta("gather_center", evening_spot)
+				var d: Vector3 = c - global_position
+				if d.length() > 0.2:
+					_facing = lerp_angle(_facing, atan2(-d.x, -d.z), 1.0 - exp(-4.0 * delta))
 		_model.rotation.y = _facing
-		_model.animate(delta, 0.0, true, 0.0, 0.0, false)
+		_model.animate(delta, mv, true, 0.0, 0.0, false)
+		return
+	if route.size() < 2:
+		var moving0: float = 0.0
+		# Back to the work spot after the evening or the night.
+		if not route.is_empty() and Vector2(route[0].x - global_position.x, route[0].z - global_position.z).length() > 0.4:
+			moving0 = _walk(route[0], delta)
+		elif face_dir != Vector3.ZERO:
+			_facing = lerp_angle(_facing, atan2(-face_dir.x, -face_dir.z), 1.0 - exp(-4.0 * delta))
+		_model.rotation.y = _facing
+		_model.animate(delta, moving0, true, 0.0, 0.0, false)
 		return
 	var moving: float = 0.0
 	if _wait > 0.0:
 		_wait -= delta
 	else:
-		var target: Vector3 = _ground(route[_index])
-		# Plan the leg once, around obstacles, when the grid is ready (piers stay straight lines).
-		if _leg_for != _index:
-			_leg_for = _index
-			_leg_i = 0
-			_leg = PackedVector3Array()
-			var nav: NavGrid = get_tree().get_first_node_in_group(&"navgrid") as NavGrid
-			if nav and nav.ready_built and arena and arena.height_at(target.x, target.z) > TestArena.WATER_LEVEL + 0.35:
-				_leg = nav.find_path(global_position, target)
-		var goal: Vector3 = target
-		while _leg_i < _leg.size():
-			var wp: Vector3 = _leg[_leg_i]
-			if Vector2(wp.x - global_position.x, wp.z - global_position.z).length() < 0.6 and _leg_i < _leg.size() - 1:
-				_leg_i += 1
-				continue
-			goal = Vector3(wp.x, target.y, wp.z) if _leg_i < _leg.size() - 1 else target
-			break
-		var to: Vector3 = goal - global_position
-		to.y = 0.0
-		var to_final: Vector3 = target - global_position
-		to_final.y = 0.0
-		if to_final.length() < 0.3:
+		moving = _walk(route[_index], delta)
+		if _arrived:
+			_arrived = false
 			_index = (_index + 1) % route.size()
 			_wait = _rng.randf_range(2.0, 6.0)
-		else:
-			var step: Vector3 = to.normalized() * speed * delta
-			global_position = _ground(global_position + step)
-			_facing = lerp_angle(_facing, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * delta))
-			moving = speed / 10.5 * 1.15
 	_model.rotation.y = _facing
 	_model.animate(delta, moving, true, 0.0, 0.0, false)
 

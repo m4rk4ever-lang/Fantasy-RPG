@@ -35,6 +35,7 @@ const ENV_INSIDE: Dictionary = {
 	"ambient_light_energy": 0.8,
 	"fog_light_color": Color("15181d"),
 	"fog_light_energy": 1.0,
+	"fog_mode": Environment.FOG_MODE_EXPONENTIAL,
 	"fog_density": 0.028,
 	"fog_height_density": 0.0,
 	"fog_sun_scatter": 0.0,

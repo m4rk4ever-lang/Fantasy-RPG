@@ -639,6 +639,7 @@ func _enter_undercroft() -> void:
 	env.ambient_light_color = Color("8f8c80")
 	env.ambient_light_energy = 1.15
 	env.fog_light_color = Color("2a2e35")
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_density = 0.012
 	_set_hero_lantern(true)
 	env.fog_height_density = 0.0
@@ -699,8 +700,9 @@ func _exit_undercroft() -> void:
 	camera_rig.global_position = player.global_position + Vector3.UP * camera_rig.height_offset
 	var env: Environment = arena.environment
 	env.background_mode = Environment.BG_SKY
-	env.fog_density = 0.0012
-	env.fog_height_density = 0.0015
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_density = 0.55
+	env.fog_height_density = 0.0004
 	env.glow_intensity = 0.5
 	arena.day_night.running = bool(_overworld_env.get("running", true))
 	arena.day_night.apply()

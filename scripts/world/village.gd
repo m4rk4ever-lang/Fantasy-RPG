@@ -31,6 +31,10 @@ var _boat_phase: Array[float] = []
 var _gulls: Array[Node3D] = []
 var _time: float = 0.0
 var _rng := RandomNumberGenerator.new()
+## Front doors of the houses (on the lane side): where villagers go in at night.
+var doors: Array[Vector3] = []
+## Every villager with a day rhythm (for tests and the evening gathering).
+var townsfolk: Array[Villager] = []
 
 
 func _sea() -> Vector3:
@@ -101,6 +105,7 @@ func build(p_arena: TestArena) -> void:
 		var roof: Color = (COL_ROOF_A if _rng.randf() < 0.5 else COL_ROOF_B).lerp(Color(0.45, 0.38, 0.33, 0.8), _rng.randf() * 0.25)
 		roof.a = 0.8
 		_house(at, h.z, depths[i], int(h.w), roof, i, face)
+		doors.append(at + face * (depths[i] * 0.5 + 0.9))
 	_pier(-4.0)
 	_pier_short(19.0)
 	_props()
@@ -128,6 +133,8 @@ func build(p_arena: TestArena) -> void:
 	_villagers()
 	brenna = spawn_brenna()
 	_spawn_daily_life()
+	_night_watch()
+	_assign_day_rhythm()
 
 
 func _collider(xf: Transform3D, size: Vector3) -> void:
@@ -786,6 +793,63 @@ func _spawn_daily_life() -> void:
 			ch.home = _sea() * h.x + _along() * h.y + Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1))
 			ch.roam = 3.0
 			add_child(ch)
+
+
+## Night watch: walks the lane with a lantern from dusk to dawn, sleeps by day.
+func _night_watch() -> void:
+	var w := Villager.new()
+	w.outfit = {"tunic": Color(0.32, 0.30, 0.28), "cloak": Color(0.24, 0.30, 0.42), "kind": "hood", "hair_style": 2}
+	var r: Array[Vector3] = []
+	for q: Vector2 in LANE:
+		r.append(_sea() * q.x + _along() * q.y)
+	for k: int in range(LANE_B.size() - 1, 0, -1):
+		r.append(_sea() * LANE_B[k].x + _along() * LANE_B[k].y)
+	w.route = r
+	w.speed = 1.3
+	var wl: Array[String] = []
+	wl.assign(["Twelve bells and all's well. Probably.", "Keep to the light, Warden. The Hollowed don't like lanterns.", "Quiet night. I hate quiet nights."])
+	w.lines = wl
+	w.arena = arena
+	w.work_hours = Vector2(19.5, 6.0)
+	w.bed_hour = 19.5
+	w.set_meta("watch", true)
+	w.home = doors[doors.size() - 1] if not doors.is_empty() else Vector3.INF
+	add_child(w)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color("ffb35c")
+	lamp.light_energy = 1.2
+	lamp.omni_range = 6.0
+	lamp.position = Vector3(0.35, 1.2, -0.2)
+	w.add_child(lamp)
+	townsfolk.append(w)
+
+
+## Homes and the evening gathering on the square for everyone except Brenna and the shop.
+func _assign_day_rhythm() -> void:
+	var square: Vector3 = _sea() * 21.0 + _along() * 2.5
+	var k: int = 0
+	var rest: Array[Villager] = []
+	for c: Node in get_children():
+		if c is Villager and c != brenna and c != provisioner and c != archivist and not townsfolk.has(c):
+			rest.append(c)
+	for v: Villager in rest:
+		var nearest: int = 0
+		var start: Vector3 = v.route[0] if not v.route.is_empty() else v.global_position
+		for d: int in doors.size():
+			if doors[d].distance_to(start) < doors[nearest].distance_to(start):
+				nearest = d
+		v.home = doors[(nearest + k) % doors.size()] if v.body_scale > 0.8 else doors[nearest]
+		if v.body_scale < 0.8:
+			v.work_hours = Vector2(8.0, 19.0)  # Children: in before dark.
+			v.bed_hour = 19.0
+		else:
+			var a: float = TAU * float(k) / 7.0
+			v.evening_spot = square + Vector3(cos(a), 0, sin(a)) * 2.8
+			v.set_meta("gather_center", square)
+			v.work_hours = Vector2(6.0 + _rng.randf() * 1.5, 18.5 + _rng.randf() * 1.0)
+			v.bed_hour = 21.5 + _rng.randf() * 1.0
+			k += 1
+		townsfolk.append(v)
 
 
 func spawn_brenna() -> Villager:

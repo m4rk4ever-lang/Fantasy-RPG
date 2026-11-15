@@ -135,6 +135,8 @@ func _attach_glb() -> void:
 			if src is BaseMaterial3D:
 				sm.set_shader_parameter("albedo_tex", (src as BaseMaterial3D).albedo_texture)
 				sm.set_shader_parameter("base_color", (src as BaseMaterial3D).albedo_color)
+			if String(mi.name).contains("Head") and src != null and src.resource_name in ["Skin", "White", "Black"]:
+				sm.set_shader_parameter("void_amount", 0.92)
 			mi.set_surface_override_material(i, sm)
 			_glb_mats.append(sm)
 	var skel: Skeleton3D = _glb.find_child("Skeleton3D", true, false) as Skeleton3D

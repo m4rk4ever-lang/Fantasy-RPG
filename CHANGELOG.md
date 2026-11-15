@@ -1,5 +1,27 @@
 # Changelog
 
+## 15-11-2026 (dagritme, bergen, Hollowed-gezicht)
+
+De Quaternius-packs zijn nog niet binnen (sites geblokkeerd, `incoming/` is leeg). Daarom verder met de review-punten die niet van die packs afhangen.
+
+**Gebouwd**
+- **Dagritme in Saltwick:** dorpelingen werken overdag, komen 's avonds samen op het plein rond de put en gaan daarna naar binnen (elk naar een voordeur). De kinderen zijn binnen voor het donker. 's Morgens komt iedereen weer naar buiten en gaat terug naar het werk. Brenna, Maren en Sister Ilsabet blijven altijd bereikbaar.
+- **Nachtwacht:** van schemer tot dageraad loopt een wachter met een lantaarn door de dorpsstraat (met eigen zinnen). Overdag slaapt hij.
+- **Bergring:** donkere leisteen met gesteentelagen, sneeuw alleen op de hoge toppen en een bosgrens van donkere dennen op de lagere hellingen (één tekenopdracht voor 2.600 bomen).
+- **Mist als diepte, niet als waas:** de vallei blijft helder, de nevel begint pas na 120 m. Eerder maakte de mist de hele bergring wit. In kerkers blijft de dichte mist.
+- **Hollowed:** het gezicht onder de kap is een donkere leegte, alleen de blauwe ogen gloeien.
+- Dorpelingen dragen geen zwaard meer (het basismodel had er een).
+
+![Bergen](docs/screenshots/2026-11-15/07_bergen.png)
+![Hollowed](docs/screenshots/2026-11-15/08_hollowed_gezicht.png)
+![Avond op het plein](docs/screenshots/2026-11-15/09_avond_plein.png)
+![Nachtwacht](docs/screenshots/2026-11-15/10_nachtwacht.png)
+
+**Zelfcontrole**
+- Diepte: ja (bergen lezen nu als lagen) | Landmark: Veilspire | Palet: ja | Game of demo: game | Zwakste deel: kleding van dorpelingen komt niet goed over (Sister Ilsabet draagt leer in plaats van lichte gewaden, omdat het basismodel dat zo heeft). Lost zich op met Universal Base Characters.
+
+**Prestaties:** 2.600 verre bomen in één MultiMesh, geen schaduw. De lantaarn van de wachter is één extra lamp, alleen 's nachts. Graag opnieuw meten op High.
+
 ## 15-11-2026 (kleine afwerking, inbox voor asset-packs)
 
 **Gebouwd**
