@@ -22,6 +22,8 @@ const COL_SAIL := Color("e6e1d3")
 
 var arena: TestArena
 var brenna: Villager
+var provisioner: Villager
+var archivist: Villager
 var _kit := MeshKit.new()
 var _glow_kit := MeshKit.new()
 var _boats: Array[Node3D] = []
@@ -723,8 +725,12 @@ func _spawn_daily_life() -> void:
 		[19.4, 6.4, Vector2(0, -1), "Interact", {"tunic": Color(0.36, 0.46, 0.38), "cloak": Color(0.62, 0.55, 0.42), "hood": true, "kind": "hood", "hair_style": 2}, ["The well's deeper since the shard came. Don't ask me how.", "Water's cold as a Warden's welcome."], 0.95],
 		[32.6, 9.0, Vector2(1, 0), "Interact", {"tunic": Color(0.46, 0.40, 0.33), "cloak": Color(0.36, 0.30, 0.26), "kind": "", "hair_style": 1}, ["Every knot a prayer. Every hole a sermon.", "Gulls ate my lunch. Again."], 0.95],
 	]
-	for pp: Array in people:
+	for pi: int in people.size():
+		var pp: Array = people[pi]
 		var v := Villager.new()
+		if pi == 1:
+			v.display_name = "Maren Tull"
+			provisioner = v
 		v.outfit = pp[4]
 		v.pose_anim = pp[3]
 		var lines: Array[String] = []
@@ -737,6 +743,19 @@ func _spawn_daily_life() -> void:
 		v.face_dir = (_sea() * f.x + _along() * f.y).normalized()
 		v.arena = arena
 		add_child(v)
+	# Sister Ilsabet of the Pale Archive, just inside the gate: pale robes, a ledger, watching the vale.
+	archivist = Villager.new()
+	archivist.display_name = "Sister Ilsabet"
+	archivist.outfit = {"tunic": Color(0.84, 0.83, 0.79), "cloak": Color(0.55, 0.60, 0.68), "hair": Color(0.18, 0.16, 0.15), "hood": true, "kind": "hood", "hair_style": 2, "skin": Color("c99a7a")}
+	archivist.pose_anim = "Idle_Neutral"
+	var al: Array[String] = []
+	al.assign(["Every grain of Veil Dust was someone, once.", "The Archive pays fairly. The Archive also remembers who didn't sell."])
+	archivist.lines = al
+	var ap: Vector3 = _sea() * 12.0 + _along() * 3.6
+	archivist.route = [ap]
+	archivist.face_dir = (-_sea() + _along() * 0.4).normalized()
+	archivist.arena = arena
+	add_child(archivist)
 	# A fishing rod over the pier edge for the fisher.
 	var rod_base: Vector3 = _spot(37.9, -4.6) + Vector3(0, 0.0, 0)
 	rod_base.y = maxf(rod_base.y, 0.61) + 0.9

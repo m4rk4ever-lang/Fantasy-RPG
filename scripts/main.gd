@@ -1,7 +1,10 @@
 extends Node3D
 ## Game root: assembles world, player, camera and UI, and wires their signals.
 
-const PLAYER_SPAWN := Vector3(0.0, 0.0, 6.0)
+## New game: the Warden wakes on the worn path at the foot of the Veilspire's crag (owner 15-11-2026),
+## facing down the vale toward Saltwick. After meeting Brenna, death brings you back at the village gate.
+const PLAYER_SPAWN := Vector3(4.0, 0.0, -46.0)
+const SALTWICK_GATE := Vector3(8.0, 0.0, 7.7)
 const AUTOSAVE_SECONDS: float = 60.0
 
 ## Tests and screenshots switch saving off so they always start fresh.
@@ -22,12 +25,18 @@ var _overworld_env: Dictionary = {}
 var _undercroft_spawned: bool = false
 var dialogue: DialogueWindow
 var brenna_talk: BrennaDialogue
+var saltwick_talk: SaltwickTalk
 var ambience: Ambience
 var spire_interior: SpireInterior
+var tutorial: Tutorial
 var _last_night: float = -1.0
 var _area: String = ""
 var _step_timer: float = 0.0
-var _enemy_spawns: Array[Vector3] = [Vector3(-6.0, 0.0, -10.0), Vector3(7.0, 0.0, -14.0), Vector3(-1.0, 0.0, -24.0)]
+## Enemies in rising difficulty, all off the path from the wake spot to Saltwick (review 15-11-2026):
+## two stragglers (level 1) at the ruins, then three (level 2) at their camp further west.
+var _enemy_spawns: Array[Vector3] = [Vector3(-12.0, 0.0, -15.0), Vector3(-18.0, 0.0, -5.0),
+	Vector3(-25.0, 0.0, -33.0), Vector3(-30.5, 0.0, -35.0), Vector3(-27.0, 0.0, -39.5)]
+var _enemy_levels: Array[int] = [1, 1, 2, 2, 2]
 
 
 func _ready() -> void:
@@ -123,6 +132,8 @@ func _ready() -> void:
 	dialogue.name = "Dialogue"
 	add_child(dialogue)
 	brenna_talk = BrennaDialogue.new(dialogue, player.quests, player.progression, hud)
+	saltwick_talk = SaltwickTalk.new(dialogue, player.inventory, player.quests, hud)
+	saltwick_talk.on_bought = func() -> void: tutorial.notify("bought")
 	player.talk_reached.connect(_on_talk_reached)
 	var update_tracker := func() -> void:
 		hud.set_tracker(player.quests.tracker_text())
@@ -134,6 +145,11 @@ func _ready() -> void:
 	for i: int in _enemy_spawns.size():
 		_spawn_enemy(i)
 	# --- End combat ---
+
+	tutorial = Tutorial.new()
+	tutorial.name = "Tutorial"
+	add_child(tutorial)
+	tutorial.setup(self, player, hud)
 
 	ambience = Ambience.new()
 	ambience.name = "Ambience"
@@ -162,6 +178,8 @@ func _ready() -> void:
 		hud.show_banner("The Keeper falls", "Relight the beacon"))
 	undercroft.beacon_lit.connect(_on_beacon_lit)
 	arena.spire_path.reached_door.connect(_on_spire_door)
+	arena.spire_path.barrier_touched.connect(func() -> void:
+		hud.toast("A ward of Veil light bars the stair. It answers only to the beacon above."))
 	_setup_spire_interior()
 	Quality.apply(arena, Quality.load_level())
 	Quality.apply_ui_scale(get_tree(), Quality.load_ui_scale())
@@ -196,6 +214,13 @@ func _spawn_enemy(index: int) -> void:
 	at.y = arena.height_at(at.x, at.z) + 0.2
 	var e := Hollow.new()
 	e.name = "Hollow%d" % index
+	if _enemy_levels[index] == 1:
+		e.level = 1
+		e.display_name = "Hollowed Straggler"
+		e.max_health = 40.0
+		e.attack_damage = 9.0
+		e.aggro_range = 9.0
+		e.windup_time = 0.8
 	add_child(e)
 	e.global_position = at
 	e.home = at
@@ -211,11 +236,13 @@ func _on_enemy_died(index: int, en: Hollow) -> void:
 	_drop_loot(en.global_position)
 	camera_rig.add_trauma(0.35)
 	fx.hitstop(0.12)
+	tutorial.notify("kill")
 	# Training valley: the Hollowed reform after a while.
 	get_tree().create_timer(7.0).timeout.connect(func() -> void: _spawn_enemy(index))
 
 
 func _on_hit_landed(_target: Node3D, pos: Vector3, attack: Dictionary) -> void:
+	tutorial.notify("hit")
 	fx.hitstop(attack.get("hitstop", 0.05))
 	fx.impact(pos, (pos - player.global_position - Vector3.UP).normalized(), attack.get("damage", 10.0) / 14.0)
 	camera_rig.add_trauma(attack.get("shake", 0.2))
@@ -234,13 +261,37 @@ func _on_player_hurt(_amount: float, _dir: Vector3) -> void:
 	fx.hitstop(0.06)
 
 
+func respawn_point() -> Vector3:
+	var p: Vector3 = SALTWICK_GATE if player.quests.has_flag("met_brenna") else PLAYER_SPAWN
+	return p + Vector3.UP * (arena.height_at(p.x, p.z) + 0.1)
+
+
+## Opening of a new game: black, then the vale fades in while the Warden gets up off the path,
+## the camera already looking down the vale to Saltwick and the sea.
+func _wake_up() -> void:
+	var to_village: Vector3 = (SALTWICK_GATE - PLAYER_SPAWN)
+	to_village.y = 0.0
+	player.face_direction(to_village.normalized())
+	camera_rig.set_angles(atan2(-to_village.x, -to_village.z), deg_to_rad(-16.0))
+	camera_rig.set_zoom(7.0)
+	player.model.play_reaction("wake")
+	hud.fade_in(3.0)
+	await get_tree().create_timer(1.6).timeout
+	hud.show_banner("Warden's Vale", "Beneath the first Veilspire")
+	_area = "Warden's Vale"
+	hud.add_chat("", "You wake on cold stone. Above you the Veilspire stands dark.")
+	await get_tree().create_timer(2.5).timeout
+	if tutorial:
+		tutorial.begin()
+
+
 func _on_player_died() -> void:
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		var at: Vector3 = PLAYER_SPAWN + Vector3.UP * (arena.height_at(PLAYER_SPAWN.x, PLAYER_SPAWN.z) + 0.1)
-		player.revive(at))
+		player.revive(respawn_point()))
 
 
 func _on_skill_used(id: String) -> void:
+	tutorial.notify("skill")
 	for i: int in ActionBar.SLOTS:
 		var e: Dictionary = hud.action_bar.entries[i]
 		if e.get("type", "") == "skill" and e.get("id", "") == id:
@@ -275,6 +326,8 @@ func _process(delta: float) -> void:
 		_last_night = night
 		ambience.set_night(night)
 	_update_action_bar()
+	_potion_cd = maxf(_potion_cd - delta, 0.0)
+	_auto_use_potions()
 	# Dust puffs from sprint footsteps.
 	if player.is_sprinting and player.is_on_floor():
 		_step_timer -= delta
@@ -316,6 +369,7 @@ func _drop_loot(at: Vector3, extra: Array = []) -> void:
 
 
 func _on_loot_picked(items: Array) -> void:
+	tutorial.notify("loot")
 	for it: Array in items:
 		if player.inventory.add(it[0], it[1]):
 			var item_name: String = "coins" if it[0] == "coins" else Inventory.item_data(it[0])["name"]
@@ -324,8 +378,29 @@ func _on_loot_picked(items: Array) -> void:
 			hud.toast("Your backpack is full.")
 
 
+## Potions share one short cooldown, so auto-use cannot chain-drink a whole stack.
+const POTION_COOLDOWN: float = 6.0
+var _potion_cd: float = 0.0
+
+
 func _on_item_used(id: String) -> void:
 	var data: Dictionary = Inventory.item_data(id)
+	if data.get("potion", false):
+		if _potion_cd > 0.0:
+			hud.toast("You can drink another potion in %d s." % ceili(_potion_cd))
+			return
+		if data.has("heal") and player.health >= player.max_health:
+			hud.toast("You are already at full health.")
+			return
+		player.inventory.remove(id, 1)
+		_potion_cd = POTION_COOLDOWN
+		if data.has("heal"):
+			player.heal(float(data["heal"]))
+		if data.has("fury"):
+			player.combat.add_fury(float(data["fury"]))
+		fx.impact(player.global_position + Vector3.UP * 1.2, Vector3.UP, 0.5)
+		hud.toast("You drink the %s." % data["name"].to_lower())
+		return
 	if data.has("heal") and player.health < player.max_health:
 		player.inventory.remove(id, 1)
 		player.heal(float(data["heal"]))
@@ -344,6 +419,10 @@ func _on_talk_reached(npc: Node3D) -> void:
 			undercroft.light_beacon()
 	elif npc == arena.village.brenna:
 		brenna_talk.start()
+	elif npc == arena.village.provisioner:
+		saltwick_talk.maren()
+	elif npc == arena.village.archivist:
+		saltwick_talk.ilsabet()
 	elif npc is Villager and not (npc as Villager).lines.is_empty():
 		hud.toast((npc as Villager).lines[0])
 
@@ -357,6 +436,18 @@ func _build_nav() -> void:
 	player.nav = nav
 	print("NavGrid built in %d ms" % (Time.get_ticks_msec() - t0))
 	_debug_url_hook()
+
+
+## Opens the Veil ward across the Warden's Stair and rebuilds the walk grid once it is gone.
+func open_stair_ward(instant: bool) -> void:
+	if not arena.spire_path.is_barrier_closed():
+		return
+	arena.spire_path.open_barrier(instant)
+	await get_tree().create_timer(0.1 if instant else 2.2).timeout
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if nav.ready_built:
+		nav.build(arena)
 
 
 ## Test hook for the web build: ?test=undercroft walks straight into the Undercroft (used by tools/web_check.mjs).
@@ -407,6 +498,25 @@ func _activate_slot(i: int) -> void:
 				hud.toast("You have no %s left." % e["name"])
 
 
+## Potions with an auto-use level drink themselves when health drops below it
+## (Fury Draught: only in a fight, when Fury is low).
+func _auto_use_potions() -> void:
+	if _potion_cd > 0.0 or player.health <= 0.0:
+		return
+	var frac: float = player.health / player.max_health
+	for i: int in ActionBar.SLOTS:
+		var e: Dictionary = hud.action_bar.entries[i]
+		var lv: float = float(e.get("auto", 0.0))
+		if lv <= 0.0 or frac >= lv or player.inventory.count_of(e.get("id", "")) <= 0:
+			continue
+		var d: Dictionary = Inventory.item_data(e["id"])
+		if d.has("fury") and (player.attack_target == null or player.combat.fury > 30.0):
+			continue
+		_on_item_used(e["id"])
+		hud.action_bar.flash(i)
+		return
+
+
 func _update_action_bar() -> void:
 	for i: int in ActionBar.SLOTS:
 		var e: Dictionary = hud.action_bar.entries[i]
@@ -420,6 +530,8 @@ func _update_action_bar() -> void:
 				var n: int = player.inventory.count_of(e["id"])
 				hud.action_bar.set_count(i, n)
 				hud.action_bar.set_usable(i, n > 0)
+				if Inventory.item_data(e["id"]).get("potion", false):
+					hud.action_bar.set_cooldown(i, _potion_cd, POTION_COOLDOWN)
 
 
 func _save() -> bool:
@@ -480,11 +592,15 @@ func _load_save() -> void:
 		return
 	var data: Dictionary = SaveGame.read()
 	if data.is_empty():
+		_wake_up()
 		return
 	SaveGame.apply(data, player, hud.action_bar)
 	player._apply_progression()
 	spire_interior.handle_game_loaded()
+	if player.quests.state("the_dark_spire") == "done":
+		open_stair_ward(true)
 	hud.toast("Welcome back, Warden.")
+	tutorial.begin()
 
 
 func _notification(what: int) -> void:
@@ -596,3 +712,5 @@ func _on_beacon_lit() -> void:
 	player.progression.add_xp(int(q.get("reward_xp", 0)))
 	arena.light_beacon()
 	hud.show_banner("Chapter I complete", "The Veilspire burns again")
+	open_stair_ward(false)
+	hud.add_chat("", "Far above, the ward across the Warden's Stair flickers and goes out.")

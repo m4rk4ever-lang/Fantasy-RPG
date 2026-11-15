@@ -1,5 +1,31 @@
 # Changelog
 
+## 15-11-2026 (startzone volgens de review)
+
+Keuzes van de eigenaar: wakker worden bij de Veilspire, verzegelde zaal pas na de baas, groter en mooier mag, 40-60 fps op High als ondergrens, the Pale Archive als eerste factie, tips als pop-up en in de chat.
+
+**Gebouwd**
+- **Ontwaken bij de Veilspire:** een nieuw spel begint in het zwart, de vallei komt in beeld terwijl de Warden opstaat op het pad aan de voet van de klif. De camera kijkt al de vallei in, naar Saltwick en de zee. Na de eerste ontmoeting met Brenna kom je na de dood terug bij de dorpspoort.
+- **Stapsgewijze tips** (vervangen de lange regel met alle toetsen): steeds één tip, als kaart boven de actiebalk en in de chat. Lopen, camera, rennen, praten met Brenna, questlog, eerste gevecht, skills en Fury, buit, eten, skillpunt, winkel, kerker. Een tip komt op het juiste moment en verdwijnt als je het gedaan hebt. Gezien = opgeslagen.
+- **Vijanden met opbouw, van het pad af:** twee Hollowed Stragglers (level 1, trager en zwakker) bij de ruïnes, daarna een kamp van drie (level 2) verder naar het westen. Het kamp heeft een koud blauw Veil-vuur, scheve palen met lompen, botten en een omgevallen Warden-banier, en een uitgesleten spoor vanaf de ruïnes. Op de route van het startpunt naar Saltwick staan geen vijanden meer.
+- **Eén duidelijke route:** een wand van Veil-licht sluit de Warden's Stair af tot het baken weer brandt. Daarna lost hij op en gaat de Hall of the First Oath open.
+- **Maren Tull, provisioner** (de visstal): Healing Potion (20 munten, +45 health), Fury Draught (15 munten, +50 Fury), Salted Fish (6 munten). Klauwen en zegels verkopen.
+- **Automatisch drinken:** rechtsklik op een drankje in de actiebalk: uit, onder 50%, 35% of 20% health. Het percentage staat op het vakje en wordt opgeslagen. Drankjes delen een korte cooldown (6 s), dus de hele stapel gaat niet in één keer op. Fury Draught gaat alleen automatisch in een gevecht met weinig Fury.
+- **Sister Ilsabet, Pale Archive:** de eerste factie met een gezicht, net binnen de poort. Vertelt over the Pale Archive, de Hollowed en het verdwijnen van de Wardens (een uitgescheurde pagina). Koopt Veil Dust voor 6 munten, behalve wat je nog voor Brenna nodig hebt.
+- **Geluidsbalans (eigenaar: de zee was veel te hard):** de omgevingsgeluiden zitten 6 dB lager. De zee is in het dorp nog een zachte ruis en alleen aan de waterlijn echt aanwezig, met een langzame deining.
+
+**Opgelost**
+- Het padraster hield na opnieuw bouwen oude blokkades vast. Nu begint elke bouw schoon (nodig voor de Veil-wand).
+
+![Ontwaken](docs/screenshots/2026-11-15/01_ontwaken.png)
+![Veil-wand](docs/screenshots/2026-11-15/02_veil_ward.png)
+![Kamp van de Hollowed](docs/screenshots/2026-11-15/03_kamp_hollowed.png)
+![Provisioner](docs/screenshots/2026-11-15/04_provisioner.png)
+![Pale Archive](docs/screenshots/2026-11-15/05_pale_archive.png)
+
+**Zelfcontrole**
+- Diepte: ja | Landmark: Veilspire | Palet: ja | Game of demo: game | Zwakste deel: de modellen zelf. Gebouwen, natuur en personages zijn nog zelfgebouwd of komen uit een klein CC0-pakket. De Quaternius-packs die de eigenaar noemt (Universal Base Characters, Medieval Village MegaKit, Stylized Nature MegaKit) zijn hier niet te downloaden: quaternius.com en opengameart.org worden door de netwerkinstellingen geblokkeerd.
+
 ## 15-11-2026 (geluid in Safari)
 
 **Geluid in de browser herbouwd (eigenaar: geluid werkt niet in Safari).** Op het web speelt de browser zelf het geluid af via Web Audio, met vooraf gerenderde bestanden in `audio/` (alle procedurele geluiden, de opgenomen Kenney-geluiden en de orkestmuziek). De audiocontext wordt aangemaakt en gestart binnen de eerste klik of toetsaanslag, precies zoals Safari dat eist. Godot's eigen geluid staat op het web stil; de bestaande mix (muziek, gevechtslaag, zee, wind, krekels, meeuwen, harp, effecten, volumeschuiven, dempen) stuurt de browserspeler aan. Getest in Chromium: na de eerste klik is de context actief en spelen de geluiden. Bestanden worden gemaakt met `tools/export_web_audio.gd`.

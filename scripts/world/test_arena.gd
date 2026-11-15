@@ -20,6 +20,8 @@ const CRAG_PROFILE: Array[Vector2] = [
 	Vector2(16.0, 16.8), Vector2(20.5, 16.0), Vector2(21.2, 14.6), Vector2(27.0, 14.0),
 	Vector2(31.0, 13.4), Vector2(32.0, 12.6),
 ]
+## Camp of the Hollowed in the west of the vale: the second, harder fight after the ruins (review 15-11-2026).
+const HOLLOW_CAMP := Vector2(-28.0, -36.0)
 const PEAK_DIR: float = deg_to_rad(-20.0)  # Direction of the great peak (from +X toward -Z).
 
 var _noise := FastNoiseLite.new()
@@ -68,6 +70,8 @@ func is_clear(x: float, z: float, margin: float = 0.0, tree_gap: float = 0.0) ->
 		return false  # Ruins.
 	if p.length() < 9.0:
 		return false  # Lookout platform and the arena centre.
+	if p.distance_to(HOLLOW_CAMP) < 7.5 + margin:
+		return false
 	for sg: Vector4 in path_segs:
 		var a := Vector2(sg.x, sg.y)
 		var b := Vector2(sg.z, sg.w)
@@ -98,6 +102,7 @@ func _ready() -> void:
 	add_child(spire_path)
 	spire_path.build(self)
 	_build_ruins()
+	_build_hollow_camp()
 	# The old jump-test lookout stood in the middle of Saltwick's square; removed (14-11-2026).
 	_scatter_trees()
 	_scatter_undergrowth()
@@ -245,6 +250,7 @@ func _build_terrain() -> void:
 	var segs: Array[Vector4] = [
 		Vector4(27.0, 21.0, 14.0, 10.0), Vector4(14.0, 10.0, 3.0, 2.0), Vector4(3.0, 2.0, -3.0, -12.0),
 		Vector4(3.0, 2.0, 4.0, -30.0), Vector4(4.0, -30.0, 4.0, -52.0), Vector4(4.0, -52.0, 6.0, -60.0),
+		Vector4(-9.0, -19.0, HOLLOW_CAMP.x + 4.0, HOLLOW_CAMP.y + 3.5),  # Trampled track from the ruins to the camp.
 	]
 	# Saltwick's lane (same points as Village.LANE / LANE_B, in s/t coordinates toward the sea).
 	var sea := Vector2(SEA_DIR.x, SEA_DIR.y)
@@ -681,6 +687,90 @@ func _build_ruin_story(root: Node3D, stone: Material) -> void:
 	var tw := rune.create_tween().set_loops()
 	tw.tween_property(rm, "albedo_color", Color("2c5f80"), 2.4).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(rm, "albedo_color", Color("6ec3f0"), 2.4).set_trans(Tween.TRANS_SINE)
+
+
+## The Hollowed camp: a cold fire pit with Veil-light in it, a ring of stones, crooked stakes with rags,
+## bones and a toppled Warden banner. Reads as "danger, keep out" from the ruins.
+func _build_hollow_camp() -> void:
+	var root := Node3D.new()
+	root.name = "HollowCamp"
+	add_child(root)
+	var c := Vector3(HOLLOW_CAMP.x, 0, HOLLOW_CAMP.y)
+	c.y = height_at(c.x, c.z)
+	add_ground_spot(c, 6.5, 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6060
+	var kit := MeshKit.new()
+	var stone := Color(0.42, 0.41, 0.39, 0.4)
+	var wood := Color(0.24, 0.19, 0.15, 0.6)
+	var rag := Color(0.20, 0.21, 0.24, 1.0)
+	var bone := Color(0.80, 0.77, 0.68, 1.0)
+	# Fire pit: a ring of blackened stones and charred logs.
+	for k: int in 9:
+		var a: float = TAU * k / 9.0 + rng.randf_range(-0.1, 0.1)
+		var q := c + Vector3(cos(a) * 1.1, 0, sin(a) * 1.1)
+		q.y = height_at(q.x, q.z) + 0.08
+		kit.box(Transform3D(Basis(Vector3.UP, a).rotated(Vector3(cos(a), 0, sin(a)), 0.2), q), Vector3(0.34, 0.26, 0.42), stone.darkened(rng.randf() * 0.2))
+	for k: int in 4:
+		var a: float = TAU * k / 4.0 + 0.4
+		kit.cylinder(Transform3D(Basis(Vector3(cos(a), 0, sin(a)).cross(Vector3.UP).normalized(), 1.2), c + Vector3(cos(a) * 0.35, 0.12, sin(a) * 0.35)), 0.07, 0.09, 1.1, 6, Color(0.08, 0.07, 0.07, 0.6))
+	# Crooked stakes with rags, in a loose half ring facing the ruins.
+	for k: int in 7:
+		var a: float = -2.4 + k * 0.62 + rng.randf_range(-0.15, 0.15)
+		var r: float = rng.randf_range(4.2, 5.4)
+		var q := c + Vector3(cos(a) * r, 0, sin(a) * r)
+		q.y = height_at(q.x, q.z)
+		var h: float = rng.randf_range(1.6, 2.6)
+		var tilt := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.05, 0.22))
+		kit.cylinder(Transform3D(tilt, q + tilt * Vector3(0, h * 0.5 - 0.2, 0)), 0.05, 0.09, h, 6, wood.darkened(rng.randf() * 0.2))
+		if k % 2 == 0:
+			var top: Vector3 = q + tilt * Vector3(0, h - 0.45, 0)
+			kit.quad(Transform3D(Basis(Vector3.UP, a), top), Vector3(-0.32, 0.25, 0.08), Vector3(0.3, 0.25, 0.08), Vector3(0.22, -0.7, 0.12), Vector3(-0.26, -0.55, 0.1), rag, true, rag)
+	# Bones in the grass.
+	for k: int in 6:
+		var q := c + Vector3(rng.randf_range(-3.5, 3.5), 0, rng.randf_range(-3.5, 3.5))
+		if q.distance_to(c) < 1.8:
+			continue
+		q.y = height_at(q.x, q.z) + 0.04
+		kit.cylinder(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).rotated(Vector3.UP, 0.0) * Basis(Vector3.RIGHT, PI * 0.5), q), 0.035, 0.035, rng.randf_range(0.4, 0.7), 5, bone)
+	# A toppled Warden banner: pole on the ground, a torn blue-gold cloth across it.
+	var bp := c + Vector3(2.6, 0, -2.4)
+	bp.y = height_at(bp.x, bp.z) + 0.06
+	var lay := Basis(Vector3.UP, 0.9) * Basis(Vector3.RIGHT, PI * 0.5)
+	kit.cylinder(Transform3D(lay, bp), 0.05, 0.05, 3.2, 6, wood)
+	kit.quad(Transform3D(Basis(Vector3.UP, 0.9), bp + Vector3(0, 0.04, 0)), Vector3(-0.1, 0, -0.4), Vector3(0.9, 0, -0.5), Vector3(1.0, 0, 0.6), Vector3(-0.2, 0, 0.5), Color(0.24, 0.36, 0.66, 1.0), true, Color(0.85, 0.64, 0.25, 1.0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = kit.commit()
+	mi.material_override = MeshKit.architecture_material()
+	root.add_child(mi)
+	# Cold Veil fire: a low pale-blue flame and light that pulses.
+	var flame := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.02
+	cone.bottom_radius = 0.42
+	cone.height = 0.9
+	cone.radial_segments = 10
+	flame.mesh = cone
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.albedo_color = Color(0.43, 0.76, 0.94, 0.55)
+	flame.material_override = fm
+	flame.position = c + Vector3(0, 0.5, 0)
+	root.add_child(flame)
+	var light := OmniLight3D.new()
+	light.light_color = Color("6ec3f0")
+	light.light_energy = 1.6
+	light.omni_range = 7.0
+	light.position = c + Vector3(0, 1.0, 0)
+	root.add_child(light)
+	var tw := light.create_tween().set_loops()
+	tw.tween_property(light, "light_energy", 0.8, 1.3).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(light, "light_energy", 1.6, 1.3).set_trans(Tween.TRANS_SINE)
+	var tf := flame.create_tween().set_loops()
+	tf.tween_property(flame, "scale", Vector3(0.9, 1.25, 0.9), 0.7).set_trans(Tween.TRANS_SINE)
+	tf.tween_property(flame, "scale", Vector3(1.05, 0.85, 1.05), 0.7).set_trans(Tween.TRANS_SINE)
 
 
 ## Steps and platforms to test jumping, plus a few rocks.

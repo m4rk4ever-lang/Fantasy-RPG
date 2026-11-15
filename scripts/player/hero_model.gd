@@ -423,6 +423,14 @@ func play_reaction(kind: String) -> void:
 			_attack_lock = 0.0
 			_cur_anim = ""
 			_play(idle_anim, 0.1)
+		"wake":
+			# Getting up off the ground: the fall animation played backwards, slowly.
+			_cur_anim = ""
+			_play("Death", 0.0, 0.55)
+			if _cur_anim != "":
+				_anim.play_backwards(_cur_anim, 0.0)
+				_anim.speed_scale = 0.55
+				_attack_lock = _anim.get_animation(_cur_anim).length / 0.55
 
 
 func _pivot(parent: Node3D, pos: Vector3, pivot_name: String) -> Node3D:

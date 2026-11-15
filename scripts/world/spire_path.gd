@@ -5,6 +5,8 @@ extends Node3D
 ## Deck and crag top sit on the walkway collision layer, so click-to-move can plan over them.
 
 signal reached_door
+## The hero walked into the Veil ward across the stair gate while it is still closed.
+signal barrier_touched
 
 ## Collision layer 5: surfaces the nav grid may walk on above the terrain heightmap.
 const WALKWAY_LAYER: int = 16
@@ -33,6 +35,8 @@ var _pts: Array[Vector3] = []  # Deck centre line (world).
 var _out: Array[Vector3] = []  # Outward unit vector per sample (xz).
 var _fwd: Array[Vector3] = []  # Forward unit vector per sample (xz).
 var _door_fired: bool = false
+var _barrier: StaticBody3D
+var _barrier_mat: StandardMaterial3D
 
 
 func build(p_arena: TestArena) -> void:
@@ -266,6 +270,81 @@ func _build_gate() -> void:
 	mi.mesh = kit.commit()
 	mi.material_override = MeshKit.vertex_color_material()
 	add_child(mi)
+	_build_barrier(p, bas)
+
+
+## A ward of Veil light across the gate: the stair stays shut until the beacon burns again
+## (owner 15-11-2026: one clear route first, the hall above comes after the boss).
+func _build_barrier(p: Vector3, bas: Basis) -> void:
+	_barrier = StaticBody3D.new()
+	_barrier.name = "VeilWard"
+	_barrier.collision_layer = 1
+	add_child(_barrier)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(WIDTH + 0.4, 5.0, 0.6)
+	cs.shape = bs
+	cs.transform = Transform3D(bas, p + Vector3.UP * 2.5)
+	_barrier.add_child(cs)
+	var veil := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(WIDTH + 0.4, 4.9)
+	veil.mesh = qm
+	_barrier_mat = StandardMaterial3D.new()
+	_barrier_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_barrier_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_barrier_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_barrier_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_barrier_mat.albedo_color = Color(0.43, 0.76, 0.94, 0.28)
+	veil.material_override = _barrier_mat
+	veil.transform = Transform3D(bas, p + Vector3.UP * 2.45)
+	_barrier.add_child(veil)
+	# Rune bars across the ward.
+	for k: int in 3:
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(WIDTH + 0.2, 0.06, 0.06)
+		bar.mesh = bm
+		bar.material_override = _barrier_mat
+		bar.transform = Transform3D(bas, p + Vector3.UP * (1.0 + k * 1.4))
+		_barrier.add_child(bar)
+	var tw := veil.create_tween().set_loops()
+	tw.tween_property(_barrier_mat, "albedo_color:a", 0.14, 1.8).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_barrier_mat, "albedo_color:a", 0.3, 1.8).set_trans(Tween.TRANS_SINE)
+	var area := Area3D.new()
+	area.collision_mask = 2
+	var acs := CollisionShape3D.new()
+	var ashape := BoxShape3D.new()
+	ashape.size = Vector3(WIDTH + 1.0, 4.0, 2.6)
+	acs.shape = ashape
+	acs.transform = Transform3D(bas, p + Vector3.UP * 2.0)
+	area.add_child(acs)
+	_barrier.add_child(area)
+	area.body_entered.connect(func(b: Node3D) -> void:
+		if b is Player and is_barrier_closed():
+			barrier_touched.emit())
+
+
+func is_barrier_closed() -> bool:
+	return _barrier != null and _barrier.is_inside_tree()
+
+
+## Dissolve the ward (beacon relit). instant = true when loading a save.
+func open_barrier(instant: bool = false) -> void:
+	if not is_barrier_closed():
+		return
+	var b: StaticBody3D = _barrier
+	_barrier = null
+	if instant:
+		b.queue_free()
+		return
+	for c: Node in b.get_children():
+		if c is CollisionShape3D:
+			(c as CollisionShape3D).set_deferred("disabled", true)
+	var tw := b.create_tween()
+	tw.tween_property(_barrier_mat, "albedo_color", Color(1.0, 0.95, 0.8, 0.9), 0.4)
+	tw.tween_property(_barrier_mat, "albedo_color:a", 0.0, 1.6)
+	tw.tween_callback(b.queue_free)
 
 
 ## The sealed door of the Veilspire, on the side where the stair arrives. Blue runes of the Veil glow on it.

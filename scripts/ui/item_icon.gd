@@ -17,7 +17,7 @@ func _init(id: String = "", px: float = 32.0) -> void:
 
 
 static func has_icon(id: String) -> bool:
-	return id in ["coins", "veil_dust", "warden_sigil", "hollow_fang", "salted_fish"]
+	return id in ["coins", "veil_dust", "warden_sigil", "hollow_fang", "salted_fish", "healing_potion", "fury_draught"]
 
 
 func _draw() -> void:
@@ -70,6 +70,17 @@ func _draw() -> void:
 			_shape(body, col5.darkened(0.1), dark)
 			draw_colored_polygon(PackedVector2Array([Vector2(-9, 0), Vector2(-5, -3.5), Vector2(1, -4), Vector2(4, -1), Vector2(0, 2), Vector2(-5, 2.5)]), col5.lightened(0.4))
 			draw_circle(Vector2(-8, -1.5), 1.4, dark)
+		"healing_potion", "fury_draught":
+			# Round flask with a cork and a bright liquid.
+			var liquid: Color = Inventory.item_data(item_id)["color"]
+			draw_circle(Vector2(0, 4), 10.5, dark)
+			draw_rect(Rect2(-4.5, -12, 9, 10), dark)
+			draw_circle(Vector2(0, 4), 9.0, Color(0.75, 0.82, 0.86, 0.9))
+			draw_rect(Rect2(-3, -10, 6, 8), Color(0.75, 0.82, 0.86, 0.9))
+			draw_colored_polygon(PackedVector2Array([Vector2(-8.6, 2), Vector2(8.6, 2), Vector2(7, 9), Vector2(0, 13), Vector2(-7, 9)]), liquid)
+			draw_circle(Vector2(0, 5), 7.5, liquid)
+			draw_circle(Vector2(-3.5, 1), 2.2, liquid.lightened(0.5))
+			draw_rect(Rect2(-3.5, -14, 7, 4), Color("8a6446"))
 		_:
 			var data: Dictionary = Inventory.item_data(item_id)
 			var col6: Color = data.get("color", Color("e6e1d3"))

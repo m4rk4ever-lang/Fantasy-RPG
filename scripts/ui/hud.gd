@@ -33,7 +33,10 @@ var _health_bar: ProgressBar
 var _stamina_bar: ProgressBar
 var _fps_label: Label
 var _hint: Label
-var _hint_timer: float = 12.0
+var _hint_timer: float = 0.0  # The long key list is replaced by step-by-step tips (Tutorial).
+var _tip_panel: PanelContainer
+var _tip_label: RichTextLabel
+var _fade_rect: ColorRect
 var _target_root: PanelContainer
 var _target_label: Label
 var _target: Node
@@ -94,6 +97,7 @@ func _ready() -> void:
 	_hint.add_theme_constant_override("outline_size", 4)
 	_hint.add_theme_font_size_override("font_size", 13)
 	root.add_child(_hint)
+	_hint.visible = false
 
 	# Target frame: name + level, fire bar with a white trailing damage segment.
 	_target_root = PanelContainer.new()
@@ -421,6 +425,10 @@ func add_chat(speaker: String, text: String) -> void:
 	if _chat_panel == null:
 		return
 	var line: String = "[b][color=#f2d48a]%s:[/color][/b] [color=#e6e1d3]%s[/color]" % [speaker, text]
+	if speaker == "":
+		line = "[i][color=#a9cbd9]%s[/color][/i]" % text  # Narration.
+	elif speaker == "Tip":
+		line = "[b][color=#6ec3f0]Tip:[/color][/b] [color=#e6e1d3]%s[/color]" % text
 	if not _chat.is_empty() and _chat[_chat.size() - 1] == line:
 		return
 	_chat.append(line)
@@ -438,6 +446,65 @@ func _process_chat(delta: float) -> void:
 	_chat_fade -= delta
 	# Fades to a quiet 35% after 20 s without new lines, still readable.
 	_chat_panel.modulate.a = 1.0 if _chat_fade > 0.0 else maxf(0.35, _chat_panel.modulate.a - delta * 0.5)
+
+
+## Tutorial card at the top centre: one tip at a time, keys in gold.
+func show_tip(text: String) -> void:
+	if _tip_panel == null:
+		_tip_panel = PanelContainer.new()
+		_tip_panel.anchor_left = 0.5
+		_tip_panel.anchor_right = 0.5
+		_tip_panel.offset_left = -250
+		_tip_panel.offset_right = 250
+		# Just above the action bar, clear of the chat (top left) and the tracker (top right).
+		_tip_panel.anchor_top = 1.0
+		_tip_panel.anchor_bottom = 1.0
+		_tip_panel.offset_top = -196
+		_tip_panel.offset_bottom = -112
+		_tip_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UiStyle.apply(_tip_panel, true, 12)
+		_tip_label = RichTextLabel.new()
+		_tip_label.bbcode_enabled = true
+		_tip_label.fit_content = true
+		_tip_label.scroll_active = false
+		_tip_label.custom_minimum_size = Vector2(470, 0)
+		_tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tip_label.add_theme_font_size_override("normal_font_size", 16)
+		_tip_label.add_theme_font_size_override("bold_font_size", 16)
+		_tip_panel.add_child(_tip_label)
+		add_child(_tip_panel)
+	_tip_label.text = "[center]%s[/center]" % text
+	_tip_panel.visible = true
+	_tip_panel.modulate.a = 0.0
+	create_tween().tween_property(_tip_panel, "modulate:a", 1.0, 0.4)
+
+
+func hide_tip() -> void:
+	if _tip_panel != null and _tip_panel.visible:
+		var tw := create_tween()
+		tw.tween_property(_tip_panel, "modulate:a", 0.0, 0.5)
+		tw.tween_callback(func() -> void: _tip_panel.visible = false)
+
+
+func is_tip_visible() -> bool:
+	return _tip_panel != null and _tip_panel.visible
+
+
+## From black to the world (opening of a new game).
+func fade_in(time: float) -> void:
+	if _fade_rect == null:
+		_fade_rect = ColorRect.new()
+		_fade_rect.color = Color.BLACK
+		_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_fade_rect)
+	_fade_rect.visible = true
+	_fade_rect.modulate.a = 1.0
+	var tw := create_tween()
+	tw.tween_interval(0.4)
+	tw.tween_property(_fade_rect, "modulate:a", 0.0, time).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func() -> void: _fade_rect.visible = false)
 
 
 func show_banner(text: String, sub: String = "") -> void:

@@ -16,6 +16,10 @@ const COL_EMPTY := Color(0.4, 0.42, 0.48)
 
 var entries: Array[Dictionary] = []
 var _buttons: Array[SlotButton] = []
+## Auto-use thresholds for potions (fraction of health; Fury Draught uses it as "in a fight").
+const AUTO_LEVELS: Array[float] = [0.0, 0.5, 0.35, 0.2]
+var _auto_menu: PopupMenu
+var _auto_slot: int = -1
 
 
 class SlotButton:
@@ -27,6 +31,7 @@ class SlotButton:
 	var sweep: SkillBar.Sweep
 	var time_label: Label
 	var count_label: Label
+	var auto_label: Label
 	var usable: bool = true
 
 	func _get_drag_data(_at_position: Vector2) -> Variant:
@@ -51,7 +56,10 @@ class SlotButton:
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
-				bar.assign(index, {})
+				if Inventory.item_data(bar.entries[index].get("id", "")).get("potion", false):
+					bar.open_auto_menu(index, get_screen_position() + Vector2(0, -8))
+				else:
+					bar.assign(index, {})
 				accept_event()
 
 
@@ -63,6 +71,48 @@ func _ready() -> void:
 		entries[i] = {}
 		_buttons.append(_make_button(i))
 		_refresh_slot(i)
+
+
+## Right-click menu on a potion: when to drink it by itself, or take it off the bar.
+func open_auto_menu(index: int, at: Vector2) -> void:
+	if _auto_menu == null:
+		_auto_menu = PopupMenu.new()
+		add_child(_auto_menu)
+		_auto_menu.id_pressed.connect(_on_auto_pick)
+	_auto_slot = index
+	_auto_menu.clear()
+	var cur: float = float(entries[index].get("auto", 0.0))
+	var is_fury: bool = Inventory.item_data(entries[index].get("id", "")).has("fury")
+	for k: int in AUTO_LEVELS.size():
+		var lv: float = AUTO_LEVELS[k]
+		var label: String = "Auto-use: off" if lv == 0.0 else ("Auto-use: health below %d%%" % int(lv * 100.0))
+		if is_fury and lv > 0.0:
+			label = "Auto-use in a fight, health below %d%%" % int(lv * 100.0)
+		_auto_menu.add_radio_check_item(label, k)
+		_auto_menu.set_item_checked(k, is_equal_approx(cur, lv))
+	_auto_menu.add_separator()
+	_auto_menu.add_item("Remove from bar", 99)
+	_auto_menu.reset_size()
+	_auto_menu.position = Vector2i(at) - Vector2i(0, _auto_menu.size.y)
+	_auto_menu.popup()
+
+
+func _on_auto_pick(id: int) -> void:
+	if _auto_slot < 0:
+		return
+	if id == 99:
+		assign(_auto_slot, {})
+		return
+	set_auto(_auto_slot, AUTO_LEVELS[id])
+
+
+func set_auto(index: int, level: float) -> void:
+	var e: Dictionary = entries[index].duplicate()
+	if level > 0.0:
+		e["auto"] = level
+	else:
+		e.erase("auto")
+	assign(index, e)
 
 
 func _make_button(i: int) -> SlotButton:
@@ -92,6 +142,10 @@ func _make_button(i: int) -> SlotButton:
 	b.count_label.offset_right = -4
 	b.count_label.offset_bottom = -1
 	b.add_child(b.count_label)
+	b.auto_label = _overlay_label(11, HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_TOP)
+	b.auto_label.offset_right = -3
+	b.auto_label.add_theme_color_override("font_color", Color("6ec3f0"))
+	b.add_child(b.auto_label)
 	var key := Label.new()
 	key.text = str(i + 1)
 	key.position = Vector2(5, 1)
@@ -150,6 +204,7 @@ func _refresh_slot(i: int) -> void:
 	b.count_label.text = ""
 	b.sweep.visible = false
 	b.time_label.visible = false
+	b.auto_label.text = ""
 	b.style.border_color = COL_EMPTY if empty else COL_FRAME
 	if empty:
 		b.tooltip_text = "Empty slot. Drag a skill from the skill tree (K) or food from the backpack (I) here."
@@ -158,6 +213,12 @@ func _refresh_slot(i: int) -> void:
 	b.icon_node.tint = e.get("color", COL_FRAME)
 	b.icon_node.queue_redraw()
 	var extra: String = ("\nCooldown: %ss" % str(e.get("cooldown", 0))) if e.get("type", "") == "skill" else "\nClick or press %d to use." % (i + 1)
+	var auto: float = float(e.get("auto", 0.0))
+	b.auto_label.text = "" if auto <= 0.0 else "%d%%" % int(auto * 100.0)
+	if Inventory.item_data(e.get("id", "")).get("potion", false):
+		var how: String = ("Auto-use below %d%% health." % int(auto * 100.0)) if auto > 0.0 else "Auto-use is off."
+		b.tooltip_text = "%s\n%s%s\n%s\nRight-click for auto-use." % [e.get("name", ""), e.get("desc", ""), extra, how]
+		return
 	b.tooltip_text = "%s\n%s%s\nRight-click to remove." % [e.get("name", ""), e.get("desc", ""), extra]
 
 

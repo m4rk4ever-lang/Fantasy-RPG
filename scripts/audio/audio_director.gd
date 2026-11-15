@@ -75,6 +75,9 @@ static func ensure_buses() -> void:
 			var idx: int = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(idx, bus)
 			AudioServer.set_bus_send(idx, &"Master")
+			# Mix (owner 15-11-2026: the sea was far too loud). Ambience sits under music and combat.
+			if bus == BUS_AMBIENCE:
+				AudioServer.set_bus_volume_db(idx, -6.0)
 
 
 func _ready() -> void:
@@ -472,9 +475,10 @@ func _update_ambience(delta: float) -> void:
 	var pos: Vector3 = player.global_position
 	var sd: float = arena.sea_distance(pos.x, pos.z)
 	var night: float = arena.day_night.night_factor if arena.day_night != null else 0.0
-	# Sea: audible from the village on, full at the waterline.
-	var sea: float = smoothstep(TestArena.SHORE_S - 55.0, TestArena.SHORE_S - 2.0, sd)
-	_sea.volume_db = _db(0.06 + 0.7 * sea)
+	# Sea: a soft wash in the village, only really present at the waterline, with a slow swell.
+	var sea: float = smoothstep(TestArena.SHORE_S - 35.0, TestArena.SHORE_S + 2.0, sd)
+	var swell_sea: float = 0.8 + 0.2 * sin(_time * 0.31)
+	_sea.volume_db = _db((0.015 + 0.24 * sea * sea) * swell_sea)
 	# Wind: stronger on high ground and in the open, a little calmer at night.
 	var height: float = clampf((pos.y - 1.0) / 8.0, 0.0, 1.0)
 	var gust: float = 0.7 + 0.3 * sin(_time * 0.23) * sin(_time * 0.071 + 1.3)

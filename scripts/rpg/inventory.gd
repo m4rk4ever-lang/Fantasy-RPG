@@ -9,7 +9,9 @@ const ITEMS: Dictionary = {
 	"veil_dust": {"name": "Veil Dust", "desc": "What is left of a Hollowed. Faintly cold. The Pale Archive pays for it.", "stack": true, "color": Color("c9c6b8"), "value": 4},
 	"warden_sigil": {"name": "Warden's Sigil", "desc": "A tarnished badge of the Wardens. Someone wore this once, and forgot.", "stack": true, "color": Color("d9a441"), "value": 15},
 	"hollow_fang": {"name": "Hollow Claw", "desc": "Long, bone-white and still sharp. Do not use as a toothpick.", "stack": true, "color": Color("e6e1d3"), "value": 8},
-	"salted_fish": {"name": "Salted Fish", "desc": "Heals 20 health. Tastes like the sea, mostly the salty part.", "stack": true, "color": Color("6ec3f0"), "value": 3, "heal": 20.0},
+	"healing_potion": {"name": "Healing Potion", "desc": "Restores 45 health. Brewed in Saltwick from kelp and things best not asked about.", "stack": true, "color": Color("d9552e"), "value": 8, "price": 20, "potion": true, "heal": 45.0},
+	"fury_draught": {"name": "Fury Draught", "desc": "Grants 50 Fury at once. Tastes of iron and bad decisions.", "stack": true, "color": Color("e08a2e"), "value": 6, "price": 15, "potion": true, "fury": 50.0},
+	"salted_fish": {"name": "Salted Fish", "desc": "Heals 20 health. Tastes like the sea, mostly the salty part.", "stack": true, "color": Color("6ec3f0"), "value": 3, "price": 6, "heal": 20.0},
 }
 
 var coins: int = 0

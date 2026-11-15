@@ -91,7 +91,7 @@ func steps(id: String) -> Array:
 		"the_last_warden":
 			return [
 				{"text": "Wake beneath the Veilspire.", "done": true},
-				{"text": "Find help in Saltwick, the fishing village on the coast to the south-east.", "done": has_flag("met_brenna")},
+				{"text": "Follow the worn path south to Saltwick, the fishing village by the sea, and find help.", "done": has_flag("met_brenna")},
 				{"text": "Help Brenna Gale with the Hollowed (Ashes on the Shore).", "done": state("ashes_on_the_shore") == "done"},
 				{"text": "Find out why the Veilspire's light went out (The Dark Spire).", "done": state("the_dark_spire") == "done"},
 			]

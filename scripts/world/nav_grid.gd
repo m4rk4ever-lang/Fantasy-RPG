@@ -25,6 +25,8 @@ func build(p_arena: TestArena) -> void:
 	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.update()
+	# A rebuild (e.g. after the stair ward opens) starts from a clean grid: update() keeps old solids.
+	_astar.fill_solid_region(_astar.region, false)
 	var space := get_world_3d().direct_space_state
 	var probe := PhysicsShapeQueryParameters3D.new()
 	var shape := CylinderShape3D.new()

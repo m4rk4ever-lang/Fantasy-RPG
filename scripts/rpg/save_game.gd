@@ -20,7 +20,7 @@ static func save(player: Player, bar: ActionBar) -> bool:
 	var prog: Progression = player.progression
 	var bar_data: Array = []
 	for e: Dictionary in bar.entries:
-		bar_data.append({"type": e.get("type", ""), "id": e.get("id", "")})
+		bar_data.append({"type": e.get("type", ""), "id": e.get("id", ""), "auto": float(e.get("auto", 0.0))})
 	var data := {
 		"version": VERSION,
 		"progression": {"class_id": prog.class_id, "faction_id": prog.faction_id, "level": prog.level, "xp": prog.xp, "skill_points": prog.skill_points, "ranks": prog.ranks},
@@ -81,7 +81,10 @@ static func apply(data: Dictionary, player: Player, bar: ActionBar) -> void:
 				bar.assign(i2, PlayerCombat.skill_entry(e["id"]))
 			"item":
 				var d: Dictionary = Inventory.item_data(e["id"])
-				bar.assign(i2, {"type": "item", "id": e["id"], "name": d.get("name", ""), "desc": d.get("desc", ""), "color": d.get("color", Color.WHITE), "icon": 4})
+				var ie: Dictionary = {"type": "item", "id": e["id"], "name": d.get("name", ""), "desc": d.get("desc", ""), "color": d.get("color", Color.WHITE), "icon": 4}
+				if float(e.get("auto", 0.0)) > 0.0:
+					ie["auto"] = float(e["auto"])
+				bar.assign(i2, ie)
 			_:
 				bar.assign(i2, {})
 	player.set_run(bool(data.get("run", true)))

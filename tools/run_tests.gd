@@ -47,6 +47,13 @@ func _run() -> void:
 	_check(ql0.giver_marker() == "!", "Brenna shows a ! marker")
 	var enemies: Array[Node] = get_nodes_in_group(&"enemies")
 	_check(enemies.size() >= 1, "enemies spawned (%d)" % enemies.size())
+	# New games start at the foot of the Veilspire; the movement and combat tests run on the open
+	# meadow near Saltwick's gate as before.
+	var w0: TestArena = _main.get_node("World")
+	_check(player.global_position.z < -30.0, "a new game wakes the hero at the foot of the Veilspire")
+	_check(w0.spire_path.is_barrier_closed(), "a Veil ward bars the stair before the beacon is lit")
+	player.revive(Vector3(0.0, w0.height_at(0.0, 6.0) + 0.1, 6.0))
+	await _frames(10)
 	# Park the enemies so movement tests are deterministic.
 	for e: Node in enemies:
 		e.process_mode = Node.PROCESS_MODE_DISABLED
@@ -435,6 +442,10 @@ func _run() -> void:
 	var stair: SpirePath = arena.spire_path
 	_check(stair != null, "Warden's Stair exists")
 	var navg: NavGrid = _main.get_node("NavGrid")
+	# The stair is warded until the beacon burns (owner 15-11-2026); open it for the climb test.
+	await _main.open_stair_ward(true)
+	await create_timer(2.8).timeout  # The ward dissolves and the walk grid is rebuilt.
+	_check(not stair.is_barrier_closed(), "the ward is gone once the beacon burns")
 	var foot: Vector3 = stair.foot()
 	var door_goal: Vector3 = stair.door_position + (Vector3(stair.door_position.x, 0, stair.door_position.z) - Vector3(TestArena.CLIFF_CENTER.x, 0, TestArena.CLIFF_CENTER.y)).normalized() * 2.0
 	var stair_path: PackedVector3Array = navg.find_path(foot + Vector3(0, 0, 0), door_goal)
